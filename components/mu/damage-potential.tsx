@@ -246,7 +246,7 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
       <Choice
         label="Health & hunger"
         value={scenario.full ? 'full' : 'now'}
-        options={{ now: 'As they are', full: 'All full' }}
+        options={{ now: 'Current', full: 'All full' }}
         onChange={v => setQ({ full: v === 'full' || null })}
       />
     </Panel>
