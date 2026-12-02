@@ -26,10 +26,10 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
     >
       <SidebarIdentity
         name={mu.name}
-        badges={mu.damageTier && <TierBadge tier={mu.damageTier} />}
         kind="mu"
         id={mu.id}
       >
+        <Fact label="Damage tier"><TierBadge tier={mu.damageTier} /></Fact>
         <Fact label="Type"><MuTypeBadge type={mu.type} /></Fact>
         {mu.sponsorCountryId && (
           <Fact label="Sponsor">

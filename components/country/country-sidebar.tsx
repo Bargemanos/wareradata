@@ -43,10 +43,10 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
     >
       <SidebarIdentity
         name={c.name}
-        badges={c.damageTier && <TierBadge tier={c.damageTier} />}
         kind="country"
         id={c.id}
       >
+        <Fact label="Damage tier"><TierBadge tier={c.damageTier} /></Fact>
         <Fact label="Citizens">{formatNumber(citizenCount)}</Fact>
         <Fact label="MUs">{formatNumber(c.musCount)}</Fact>
         <Fact label="Parties">{formatNumber(c.partyCount)}</Fact>

@@ -49,7 +49,7 @@ interface IdentityProps {
   name: string
 
   /**
-   * Shown beside the name (tier, status).
+   * Status pills shown beside the name.
    */
   badges?: ReactNode
   kind: WareraEntityKind

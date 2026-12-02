@@ -73,7 +73,6 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
         id={user.id}
         badges={(
           <>
-            {user.levelTier && <TierBadge tier={user.levelTier} />}
             {user.buffStatus != null && (
               <BuffBadge status={user.buffStatus} endsAt={user.buffEndsAt} />
             )}
@@ -81,6 +80,7 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
           </>
         )}
       >
+        <Fact label="Level tier"><TierBadge tier={user.levelTier} /></Fact>
         <Fact label="Country">
           <CountryCell countryCode={user.countryCode} countryName={user.countryName} countryId={user.countryId} />
         </Fact>

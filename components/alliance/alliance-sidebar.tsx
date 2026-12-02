@@ -40,10 +40,10 @@ export function AllianceSidebar({ alliance: a, citizenCount, strategicBonus }: P
     >
       <SidebarIdentity
         name={a.name}
-        badges={a.developmentTier && <TierBadge tier={a.developmentTier} />}
         kind="alliance"
         id={a.id}
       >
+        <Fact label="Development tier"><TierBadge tier={a.developmentTier} /></Fact>
         <Fact label="Leader">{a.leaderName ? <LeaderCell leader={a} /> : <EmptyDash />}</Fact>
         <Fact label="Countries">{formatNumber(a.memberCount)}</Fact>
         <Fact label="Citizens">{formatNumber(citizenCount)}</Fact>
