@@ -28,6 +28,7 @@ export function MenuItem({ checked, inset, className, children, ...props }: Menu
   return (
     <button
       type="button"
+      aria-pressed={checked}
       className={cn(
         'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
         inset && 'pl-7',

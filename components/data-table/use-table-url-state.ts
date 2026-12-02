@@ -4,7 +4,6 @@ import type { ColumnFiltersState, ColumnSort, OnChangeFn, SortingState, Updater 
 
 import type { ColumnFilter } from '@/lib/column-filters'
 import { parseAsInteger, parseAsString, parseAsStringEnum, useQueryState, useQueryStates } from 'nuqs'
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { parseColumnFilters, serializeColumnFilters } from '@/lib/column-filters'
@@ -58,13 +57,9 @@ interface State<V extends string> {
   setFilterInput: (value: string) => void
 
   /**
-   * Debounced column filters, serialized — drives the fetch.
+   * The column filters, serialized — drives the fetch.
    */
   columnFilterQuery: string
-
-  /**
-   * Snappy column filters — drive the table state and filter controls.
-   */
   columnFilters: ColumnFiltersState
   setColumnFilters: OnChangeFn<ColumnFiltersState>
   sorting: SortingState
@@ -93,8 +88,8 @@ interface State<V extends string> {
  * Syncs the table's search, column filters, sort and page with the URL,
  * leaving defaults out so the URL stays clean.
  *
- * Search and filters are debounced, and updates are shallow so the server
- * doesn't re-render on each change.
+ * The search is debounced so history doesn't fill with every keystroke, and
+ * updates are shallow so the server doesn't re-render on each change.
  */
 export function useTableUrlState<V extends string>({
   initialSort,
@@ -103,18 +98,20 @@ export function useTableUrlState<V extends string>({
   viewSorts,
   filterIds = [],
 }: Args<V>): State<V> {
-  const [q, filterInput, setFilterInput] = useDebouncedParam('q')
-  const [f, filtersInput, setFiltersInput] = useDebouncedParam('f')
+  const [q, setQ] = useQueryState('q', parseAsString.withDefault('').withOptions(urlOpts))
+  // Filters change on a click or a committed number, so unlike the search
+  // they go straight to the URL.
+  const [f, setF] = useQueryState('f', parseAsString.withDefault('').withOptions(urlOpts))
   // Joined, so the memo holds while the caller rebuilds the array each render.
   const filterIdList = filterIds.join(',')
-  const columnFilterQuery = serializeColumnFilters(knownFilters(f, filterIdList))
-  const columnFilters = useMemo(() => knownFilters(filtersInput, filterIdList), [filtersInput, filterIdList])
+  const columnFilters = useMemo(() => knownFilters(f, filterIdList), [f, filterIdList])
+  const columnFilterQuery = serializeColumnFilters(columnFilters)
   const setColumnFilters = useCallback(
     (updater: Updater<ColumnFiltersState>) => {
       const next = typeof updater === 'function' ? updater(columnFilters) : updater
-      setFiltersInput(serializeColumnFilters(next))
+      setF(serializeColumnFilters(next) || null)
     },
-    [columnFilters, setFiltersInput],
+    [columnFilters, setF],
   )
 
   const [viewParam, setViewParam] = useQueryState('view', parseAsString.withDefault('').withOptions(urlOpts))
@@ -162,6 +159,29 @@ export function useTableUrlState<V extends string>({
     },
     [pageIndex, setPageParam],
   )
+
+  const [filterInput, setFilterInput] = useState(q)
+
+  // The last `q` the user typed, to tell typing from an outside URL change
+  // (back/forward, a link like /users?q=country:nl) that must overwrite the input.
+  const lastTypedQRef = useRef(q)
+  if (q !== lastTypedQRef.current && q !== filterInput) {
+    lastTypedQRef.current = q
+    setFilterInput(q)
+  }
+
+  useEffect(() => {
+    if (filterInput === q) {
+      return
+    }
+
+    const handle = setTimeout(() => {
+      lastTypedQRef.current = filterInput
+      setQ(filterInput || null)
+    }, FILTER_DEBOUNCE_MS)
+
+    return () => clearTimeout(handle)
+  }, [filterInput, q, setQ])
 
   const sorting: SortingState = useMemo(
     () => [{ id: sortParam, desc: dirParam === 'desc' }],
@@ -222,39 +242,6 @@ export function useTableUrlState<V extends string>({
     },
     isAtInitialState,
   }
-}
-
-/**
- * A URL param edited through an input: the input updates at once, the param
- * after a pause, so history doesn't fill with every keystroke. Returns
- * [param, input, setInput].
- */
-function useDebouncedParam(key: string): [string, string, (value: string) => void] {
-  const [param, setParam] = useQueryState(key, parseAsString.withDefault('').withOptions(urlOpts))
-  const [input, setInput] = useState(param)
-
-  // The last value typed, to tell typing from an outside URL change
-  // (back/forward, a link like /users?q=country:nl) that must overwrite the input.
-  const lastTypedRef = useRef(param)
-  if (param !== lastTypedRef.current && param !== input) {
-    lastTypedRef.current = param
-    setInput(param)
-  }
-
-  useEffect(() => {
-    if (input === param) {
-      return
-    }
-
-    const handle = setTimeout(() => {
-      lastTypedRef.current = input
-      setParam(input || null)
-    }, FILTER_DEBOUNCE_MS)
-
-    return () => clearTimeout(handle)
-  }, [input, param, setParam])
-
-  return [param, input, setInput]
 }
 
 function knownFilters(text: string, filterIdList: string): ColumnFilter[] {

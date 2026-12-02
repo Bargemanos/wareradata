@@ -58,21 +58,31 @@ export function serializeColumnFilters(filters: readonly { id: string, value: un
 }
 
 /**
- * Keeps the rows passing every filter; a missing or null field fails.
+ * Whether a row's field passes a filter; a missing or null field fails. Values
+ * match ignoring case, like the search.
+ */
+function filterTest(value: ColumnFilter['value']): (field: unknown) => boolean {
+  if (isNumberRange(value)) {
+    const [min, max] = value
+
+    return field => typeof field === 'number' && (min == null || field >= min) && (max == null || field <= max)
+  }
+
+  const accepted = new Set(value.map(v => v.toLowerCase()))
+
+  return field => field != null && accepted.has(String(field).toLowerCase())
+}
+
+/**
+ * Keeps the rows passing every filter.
  */
 export function applyColumnFilters<T extends object>(rows: T[], filters: ColumnFilter[]): T[] {
   if (!filters.length) {
     return rows
   }
 
-  return rows.filter(row => filters.every(({ id, value }) => {
-    const field = Object.hasOwn(row, id) ? (row as Record<string, unknown>)[id] : undefined
-    if (isNumberRange(value)) {
-      const [min, max] = value
+  const tests = filters.map(({ id, value }) => ({ id, test: filterTest(value) }))
 
-      return typeof field === 'number' && (min == null || field >= min) && (max == null || field <= max)
-    }
-
-    return field != null && value.includes(String(field))
-  }))
+  return rows.filter(row => tests.every(({ id, test }) =>
+    test(Object.hasOwn(row, id) ? (row as Record<string, unknown>)[id] : undefined)))
 }

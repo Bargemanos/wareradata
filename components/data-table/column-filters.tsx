@@ -13,7 +13,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SearchInput } from '@/components/ui/search-input'
-import { formatNumber } from '@/lib/format'
+import { formatCompact, formatNumber, parseCompact } from '@/lib/format'
 import { CategoryIcon } from './category-icon'
 
 import { columnCategory, groupByCategory } from './column-categories'
@@ -45,6 +45,20 @@ function filterableColumns<TData extends RowData>(table: DataTableInstance<TData
 }
 
 /**
+ * A range bound as text: compact when that's exact ("43.2B"), else in full
+ * ("12,345"). '' for an open end.
+ */
+function boundText(n: number | undefined): string {
+  if (n == null) {
+    return ''
+  }
+
+  const compact = formatCompact(n)
+
+  return parseCompact(compact) === n ? compact : formatNumber(n)
+}
+
+/**
  * A filter's value in a few words, for its chip.
  */
 function summary<TData extends RowData>(column: FilterColumn<TData>): string {
@@ -59,10 +73,10 @@ function summary<TData extends RowData>(column: FilterColumn<TData>): string {
 
   const [min, max] = (value as NumberRange | undefined) ?? []
   if (min != null && max != null) {
-    return `${formatNumber(min)} – ${formatNumber(max)}`
+    return `${boundText(min)} – ${boundText(max)}`
   }
 
-  return min != null ? `≥ ${formatNumber(min)}` : `≤ ${formatNumber(max ?? null)}`
+  return min != null ? `≥ ${boundText(min)}` : `≤ ${boundText(max)}`
 }
 
 /**
@@ -99,48 +113,76 @@ function SelectEditor<TData extends RowData>({ column }: { column: FilterColumn<
 }
 
 /**
- * Min and max inputs, with the current results' range and median as hints.
+ * Min and max inputs, taking "43.2B" or "1,234" as the table shows them, with
+ * the current results' range and median as hints. A bound applies on Enter or
+ * on leaving the field, so the rows don't refetch on every keystroke.
  */
 function RangeEditor<TData extends RowData>({ column, table }: EditorProps<TData>) {
   const [min, max] = (column.getFilterValue() as NumberRange | undefined) ?? []
-
-  // Text drafts, so a half-typed "-" or "1." stays in the field.
-  const [draft, setDraft] = useState([min?.toString() ?? '', max?.toString() ?? ''])
+  const label = columnLabel(column.columnDef)
   const range = table.options.meta?.ranges?.[column.id]
-  const update = (index: 0 | 1, text: string) => {
-    const next = [...draft]
-    next[index] = text
-    setDraft(next)
-    const bounds = next.map(t => (t.trim() === '' ? undefined : Number(t)))
-    if (bounds.every(b => b === undefined || Number.isFinite(b))) {
-      column.setFilterValue(bounds[0] == null && bounds[1] == null ? undefined : bounds)
-    }
+  const applied = [boundText(min), boundText(max)]
+
+  // The typed text, kept as is until applied. It resets when the filter
+  // changes, by applying or from elsewhere (Back, Clear all).
+  const [draft, setDraft] = useState(applied)
+  const [synced, setSynced] = useState(applied.join('..'))
+  if (applied.join('..') !== synced) {
+    setSynced(applied.join('..'))
+    setDraft(applied)
   }
+
+  // Marked only once applying fails, so a half-typed "-" isn't flagged.
+  const [tried, setTried] = useState(false)
+  const invalid = draft.map(t => t.trim() !== '' && parseCompact(t) === undefined)
+  const apply = () => {
+    if (invalid.some(Boolean)) {
+      setTried(true)
+
+      return
+    }
+
+    if (draft.every((t, i) => t === applied[i])) {
+      return
+    }
+
+    const bounds = draft.map(t => (t.trim() === '' ? undefined : parseCompact(t)))
+    column.setFilterValue(bounds[0] == null && bounds[1] == null ? undefined : bounds)
+  }
+
+  const input = (index: 0 | 1) => (
+    <Input
+      aria-label={`${label} ${index ? 'maximum' : 'minimum'}`}
+      aria-invalid={(tried && invalid[index]) || undefined}
+      enterKeyHint="done"
+      placeholder={range ? formatCompact(range[index]) : index ? 'Max' : 'Min'}
+      value={draft[index]}
+      onChange={(e) => {
+        setTried(false)
+        setDraft(index ? [draft[0], e.target.value] : [e.target.value, draft[1]])
+      }}
+      onBlur={apply}
+      onKeyDown={(e) => {
+        // Escape closes the menu, so it keeps what was typed like a click outside does.
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          apply()
+        }
+      }}
+    />
+  )
 
   return (
     <div className="space-y-2 p-1">
       <div className="flex items-center gap-2">
-        <Input
-          inputMode="decimal"
-          aria-label="Minimum"
-          placeholder={range ? formatNumber(range[0]) : 'Min'}
-          value={draft[0]}
-          onChange={e => update(0, e.target.value)}
-        />
+        {input(0)}
         <span className="text-muted-foreground">–</span>
-        <Input
-          inputMode="decimal"
-          aria-label="Maximum"
-          placeholder={range ? formatNumber(range[1]) : 'Max'}
-          value={draft[1]}
-          onChange={e => update(1, e.target.value)}
-        />
+        {input(1)}
       </div>
       {range && (
         <p className="text-muted-foreground px-0.5 text-xs">
           Median
           {' '}
-          {formatNumber(range[2])}
+          {formatCompact(range[2])}
         </p>
       )}
     </div>
@@ -173,9 +215,9 @@ export function AddFilterMenu<TData extends RowData>({ table }: { table: DataTab
         }
       }}
     >
-      <PopoverTrigger className={buttonVariants({ variant: 'outline' })}>
+      <PopoverTrigger className={buttonVariants({ variant: 'outline' })} aria-label="Filter">
         <ListFilter />
-        Filter
+        <span className="hidden sm:inline">Filter</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[70vh] w-64 overflow-y-auto p-1">
         {picked
@@ -192,7 +234,6 @@ export function AddFilterMenu<TData extends RowData>({ table }: { table: DataTab
           : (
               <>
                 <SearchInput
-                  autoFocus
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   onKeyDown={(e) => {

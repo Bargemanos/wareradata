@@ -4,7 +4,7 @@ import type { RowData, Table } from '@tanstack/react-table'
 
 import type { Category } from './column-categories'
 import type { DataTableFeatures } from './features'
-import { Check, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Columns3, Minus } from 'lucide-react'
 
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { CategoryIcon } from './category-icon'
 import { CATEGORY_META, groupByCategory } from './column-categories'
 import { columnLabel, matchesQuery } from './column-views'
-import { MenuEmpty, MenuItem, MenuSeparator } from './menu-items'
+import { MenuCategoryLabel, MenuEmpty, MenuItem, MenuSeparator } from './menu-items'
 
 type TriState = 'all' | 'some' | 'none'
 
@@ -49,9 +49,9 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
 
   return (
     <Popover onOpenChange={open => !open && setQuery('')}>
-      <PopoverTrigger className={cn(buttonVariants({ variant: 'outline' }), 'ml-auto')}>
-        Columns
-        <ChevronDown className="ml-1 size-4" />
+      <PopoverTrigger className={cn(buttonVariants({ variant: 'outline' }), 'ml-auto')} aria-label="Columns">
+        <Columns3 />
+        <span className="hidden sm:inline">Columns</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[70vh] w-56 overflow-y-auto p-1">
         <SearchInput
@@ -80,11 +80,32 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
         )}
 
         {groupByCategory(shown).map(([category, cols]) => {
+          const items = cols.map(column => (
+            <MenuItem
+              key={column.id}
+              inset
+              checked={column.getIsVisible()}
+              onClick={() => column.toggleVisibility(!column.getIsVisible())}
+            >
+              {columnLabel(column.columnDef)}
+            </MenuItem>
+          ))
+
+          // A search lists every match under a plain label, since a count or
+          // toggle-all over just the matches would read as the whole group.
+          if (searching) {
+            return (
+              <div key={category}>
+                <MenuCategoryLabel category={category} />
+                {items}
+              </div>
+            )
+          }
+
           const meta = CATEGORY_META[category]
           const onCount = cols.filter(c => c.getIsVisible()).length
           const state: TriState = onCount === cols.length ? 'all' : onCount === 0 ? 'none' : 'some'
-          // A search shows every match, so its groups stay open.
-          const isOpen = searching || open.has(category)
+          const isOpen = open.has(category)
           const Chevron = isOpen ? ChevronDown : ChevronRight
           const toggleAll = () => {
             const target = state !== 'all'
@@ -119,16 +140,7 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
                 </button>
               </div>
 
-              {isOpen && cols.map(column => (
-                <MenuItem
-                  key={column.id}
-                  inset
-                  checked={column.getIsVisible()}
-                  onClick={() => column.toggleVisibility(!column.getIsVisible())}
-                >
-                  {columnLabel(column.columnDef)}
-                </MenuItem>
-              ))}
+              {isOpen && items}
             </div>
           )
         })}
