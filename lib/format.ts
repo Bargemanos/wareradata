@@ -4,6 +4,10 @@
  */
 export const EMPTY = '—'
 
+export const MINUTE_MS = 60_000
+export const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
+
 /**
  * Reads the clock here so components calling it stay pure for the linter.
  */
@@ -28,6 +32,13 @@ export function parseIso(iso: string | null | undefined): number | null {
  */
 export function formatNumber(n: number | null | undefined, maximumFractionDigits = 3): string {
   return n == null ? EMPTY : n.toLocaleString('en', { maximumFractionDigits })
+}
+
+/**
+ * A count with its noun ("1 member", "1,234 members").
+ */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`
 }
 
 /**
@@ -59,6 +70,22 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
  */
 export function formatCompact(n: number | null | undefined): string {
   return n == null ? EMPTY : compact.format(n)
+}
+
+const COMPACT_SUFFIX: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, t: 1e12 }
+
+/**
+ * Reads a typed number the way the tables show them: "1,234", "-5", "43.2B",
+ * "1.5k". Undefined for anything else.
+ */
+export function parseCompact(text: string): number | undefined {
+  const match = /^(-?(?:\d+(?:\.\d*)?|\.\d+))([kmbt])?$/i.exec(text.replaceAll(',', '').replaceAll(' ', ''))
+  if (!match) {
+    return undefined
+  }
+
+  // Rounded, so "4.35B" is 4350000000 rather than float noise.
+  return match[2] ? Math.round(Number(match[1]) * COMPACT_SUFFIX[match[2].toLowerCase()]) : Number(match[1])
 }
 
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'narrow' })
@@ -123,7 +150,7 @@ export function elapsedMs(from: string, to: string | null): number {
  * A span of time as "3h12m" or "12m"; negative spans read "0m".
  */
 export function formatDuration(ms: number): string {
-  const totalMinutes = Math.max(0, Math.round(ms / 60_000))
+  const totalMinutes = Math.max(0, Math.round(ms / MINUTE_MS))
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   if (hours > 0) {

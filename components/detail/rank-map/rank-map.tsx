@@ -8,7 +8,7 @@ import type { UserRow } from '@/lib/rows'
 
 import { Stem, StemTrack } from '@/components/detail/stem'
 import { Panel } from '@/components/panel'
-import { formatNumber, formatRank, ofFirst, topPercent } from '@/lib/format'
+import { formatNumber, formatRank, ofFirst, plural, topPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { HighlightedPlayerName, MemberTicks } from './member-ticks'
 import { memberRanks } from './members'
@@ -106,13 +106,6 @@ const MARKS: Record<RankMapView, typeof RANK_MARKS> = { peers: VALUE_MARKS, memb
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /**
- * "25 members", "1 other MU member".
- */
-function memberLabel({ rows, noun }: { rows: unknown[], noun: string }) {
-  return `${formatNumber(rows.length)} ${noun}${rows.length === 1 ? '' : 's'}`
-}
-
-/**
  * Every stat as a dot on one shared track, so strong and weak spots read at a
  * glance. With peers, the track is the share of the #1's value and every other
  * member of the ranked set is a tick on it; with members, it's the rank and
@@ -144,7 +137,8 @@ export function RankMap({ name, groups, total, unit, peers: allPeers, members }:
             {(memberSet || !peers) && <span className={hide('members')}>{formatNumber(total)} {unit}</span>}
           </h2>
           <span className="text-muted-foreground ml-auto inline-flex items-center text-xs">
-            {memberSet && views.length === 1 && memberSet.rows.length > 0 && memberLabel(memberSet)}
+            {memberSet && views.length === 1 && memberSet.rows.length > 0
+              && plural(memberSet.rows.length, memberSet.noun)}
             {memberSet && <HighlightedPlayerName members={memberSet.rows} />}
           </span>
         </div>

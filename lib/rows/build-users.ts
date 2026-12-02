@@ -5,14 +5,12 @@ import type { Lookups } from '@/lib/rows/lookups'
 import type { Equipment, GameConfig, User } from '@/lib/warera/api'
 
 import { caseLuckScores, luckPercent } from '@/lib/cases'
-import { parseIso } from '@/lib/format'
+import { DAY_MS, parseIso } from '@/lib/format'
 import { computeGearScore, deriveSlotSpecs } from '@/lib/gear/score'
 import { rankAll, toTier } from '@/lib/rows/lookups'
 import { computePoints } from '@/lib/scoring'
 import { classifyCombatMode, deriveSkillPointCost, ECO_SKILLS, skillPoints, WAR_SKILLS } from '@/lib/skills/classify'
 import { extractCasesByType, mergeCasesBreakdown } from '@/lib/warera/api'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * The batch-wide inputs derived once and shared across every user. Passed to

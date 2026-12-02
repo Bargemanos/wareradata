@@ -1,30 +1,27 @@
 'use client'
 
-import type { Column, RowData, Table } from '@tanstack/react-table'
+import type { RowData, Table } from '@tanstack/react-table'
 
 import type { Category } from './column-categories'
 import type { DataTableFeatures } from './features'
-import { Check, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Columns3, Minus } from 'lucide-react'
 
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { SearchInput } from '@/components/ui/search-input'
 
 import { cn } from '@/lib/utils'
 
 import { CategoryIcon } from './category-icon'
-import { CATEGORIES, CATEGORY_META, columnCategory } from './column-categories'
+import { CATEGORY_META, groupByCategory } from './column-categories'
+import { columnLabel, matchesQuery } from './column-views'
+import { MenuCategoryLabel, MenuEmpty, MenuItem, MenuSeparator } from './menu-items'
 
 type TriState = 'all' | 'some' | 'none'
 
-function labelOf<TData extends RowData>(column: Column<DataTableFeatures, TData>): string {
-  const header = column.columnDef.header
-
-  return typeof header === 'string' ? header : column.id
-}
-
 /**
- * The Columns popover, with the hideable columns grouped by category.
+ * The Columns popover, with the hideable columns grouped by category and a search.
  */
 export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<DataTableFeatures, TData> }) {
   const [open, setOpen] = useState<Set<Category>>(() => new Set())
@@ -40,62 +37,69 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
       return next
     })
 
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+
   const allColumns = table.getAllColumns()
   // The leading identity column (MU / Country / User / …) gets its own top-level
   // toggle rather than being buried in the General group.
   const primary = allColumns[0]?.getCanHide() ? allColumns[0] : null
   const hideable = allColumns.filter(c => c.getCanHide() && c !== primary)
-  const byCategory = new Map<Category, Column<DataTableFeatures, TData>[]>()
-  for (const column of hideable) {
-    const category = columnCategory(column.columnDef)
-    const list = byCategory.get(category)
-    if (list) {
-      list.push(column)
-    } else {
-      byCategory.set(category, [column])
-    }
-  }
+  const shown = hideable.filter(c => matchesQuery(columnLabel(c.columnDef), query))
 
   return (
-    <Popover>
-      <PopoverTrigger className={cn(buttonVariants({ variant: 'outline' }), 'ml-auto')}>
-        Columns
-        <ChevronDown className="ml-1 size-4" />
+    <Popover onOpenChange={open => !open && setQuery('')}>
+      <PopoverTrigger className={cn(buttonVariants({ variant: 'outline' }), 'ml-auto')} aria-label="Columns">
+        <Columns3 />
+        <span className="hidden sm:inline">Columns</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[70vh] w-56 overflow-y-auto p-1">
-        <button
-          type="button"
-          onClick={() => table.toggleAllColumnsVisible(true)}
-          className="hover:bg-accent flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm"
-        >
-          Show all
-        </button>
-        <button
-          type="button"
-          onClick={() => hideable.forEach(c => c.toggleVisibility(false))}
-          className="hover:bg-accent flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm"
-        >
-          Hide all
-        </button>
-        <div className="bg-border -mx-1 my-1 h-px" />
-
-        {primary && (
-          <button
-            type="button"
-            onClick={() => primary.toggleVisibility(!primary.getIsVisible())}
-            className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium"
-          >
-            <span className="flex size-4 shrink-0 items-center justify-center">
-              {primary.getIsVisible() && <Check className="size-3.5" />}
-            </span>
-            {labelOf(primary)}
-          </button>
+        <SearchInput
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Find a column…"
+          aria-label="Search columns"
+          className="mb-1"
+        />
+        {!searching && (
+          <>
+            <MenuItem onClick={() => table.toggleAllColumnsVisible(true)}>Show all</MenuItem>
+            <MenuItem onClick={() => hideable.forEach(c => c.toggleVisibility(false))}>Hide all</MenuItem>
+            <MenuSeparator />
+          </>
         )}
 
-        {CATEGORIES.map((category) => {
-          const cols = byCategory.get(category)
-          if (!cols || cols.length === 0) {
-            return null
+        {primary && matchesQuery(columnLabel(primary.columnDef), query) && (
+          <MenuItem
+            checked={primary.getIsVisible()}
+            onClick={() => primary.toggleVisibility(!primary.getIsVisible())}
+            className="font-medium"
+          >
+            {columnLabel(primary.columnDef)}
+          </MenuItem>
+        )}
+
+        {groupByCategory(shown).map(([category, cols]) => {
+          const items = cols.map(column => (
+            <MenuItem
+              key={column.id}
+              inset
+              checked={column.getIsVisible()}
+              onClick={() => column.toggleVisibility(!column.getIsVisible())}
+            >
+              {columnLabel(column.columnDef)}
+            </MenuItem>
+          ))
+
+          // A search lists every match under a plain label, since a count or
+          // toggle-all over just the matches would read as the whole group.
+          if (searching) {
+            return (
+              <div key={category}>
+                <MenuCategoryLabel category={category} />
+                {items}
+              </div>
+            )
           }
 
           const meta = CATEGORY_META[category]
@@ -136,22 +140,11 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
                 </button>
               </div>
 
-              {isOpen && cols.map(column => (
-                <button
-                  key={column.id}
-                  type="button"
-                  onClick={() => column.toggleVisibility(!column.getIsVisible())}
-                  className="hover:bg-accent flex w-full items-center gap-2 rounded-md py-1.5 pr-2 pl-7 text-left text-sm"
-                >
-                  <span className="flex size-4 shrink-0 items-center justify-center">
-                    {column.getIsVisible() && <Check className="size-3.5" />}
-                  </span>
-                  {labelOf(column)}
-                </button>
-              ))}
+              {isOpen && items}
             </div>
           )
         })}
+        {searching && shown.length === 0 && <MenuEmpty />}
       </PopoverContent>
     </Popover>
   )

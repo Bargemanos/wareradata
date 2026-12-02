@@ -23,8 +23,9 @@ import {
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
+import { AddFilterMenu, FilterChips } from './column-filters'
 import { ColumnViewTabs } from './column-view-tabs'
-import { columnId, columnViewCount, columnViews, columnViewSorts, viewVisibility } from './column-views'
+import { columnId, columnViewCount, columnViews, columnViewSorts, filterKind, viewVisibility } from './column-views'
 import { ColumnsMenu } from './columns-menu'
 import { DataTableHeaderCell } from './data-table-header-cell'
 import { DataTableRow } from './data-table-row'
@@ -141,6 +142,9 @@ function DataTableInner<TData extends RowData>({
     q,
     filterInput,
     setFilterInput,
+    columnFilterQuery,
+    columnFilters,
+    setColumnFilters,
     sorting,
     setSorting,
     pageIndex,
@@ -150,7 +154,13 @@ function DataTableInner<TData extends RowData>({
     view: tab,
     setView,
     isAtInitialState,
-  } = useTableUrlState({ initialSort, defaultPageSize, views: tabIds, viewSorts: columnViewSorts(columns) })
+  } = useTableUrlState({
+    initialSort,
+    defaultPageSize,
+    views: tabIds,
+    viewSorts: columnViewSorts(columns),
+    filterIds: columns.filter(c => filterKind(c)).map(columnId),
+  })
 
   // From all columns, so stored choices for omitted ones match the full table's.
   const hiddenByDefault = allColumns
@@ -200,6 +210,7 @@ function DataTableInner<TData extends RowData>({
       dir: first?.desc ? 'desc' : 'asc',
       filter: q,
       baseFilter,
+      columnFilters: columnFilterQuery,
     }
 
     // Responses can arrive out of order; a stale one must not overwrite a newer result.
@@ -221,7 +232,7 @@ function DataTableInner<TData extends RowData>({
     return () => {
       superseded = true
     }
-  }, [pageIndex, pageSize, sorting, q, endpoint, baseFilter, isAtInitialState, retryCount])
+  }, [pageIndex, pageSize, sorting, q, columnFilterQuery, endpoint, baseFilter, isAtInitialState, retryCount])
 
   const pageCount = Math.max(1, Math.ceil(data.total / pageSize))
 
@@ -229,14 +240,16 @@ function DataTableInner<TData extends RowData>({
     features: dataTableFeatures,
     data: data.rows,
     columns,
-    state: { sorting, columnVisibility: shownColumns },
+    state: { sorting, columnVisibility: shownColumns, columnFilters },
     onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: updater => setColumnVisibility(
       updater,
       // Omitted ids count as known so this page keeps their stored choices.
       [...table.getAllLeafColumns().filter(c => c.getCanHide()).map(c => c.id), ...(omitColumns ?? [])],
     ),
     manualSorting: true,
+    manualFiltering: true,
     meta: { ranges: data.ranges },
   })
 
@@ -277,8 +290,11 @@ function DataTableInner<TData extends RowData>({
           className="w-full max-w-xl"
         />
         {searchHint}
+        <AddFilterMenu table={table} />
         {view === 'all' && <ColumnsMenu table={table} />}
       </div>
+
+      <FilterChips table={table} />
 
       {loadFailed && (
         <div

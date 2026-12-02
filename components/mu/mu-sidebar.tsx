@@ -11,11 +11,21 @@ import { emblemRing } from '@/components/detail/emblem-ring'
 import { GroupCondition } from '@/components/detail/group-condition'
 import { formatDate, formatNumber } from '@/lib/format'
 
+interface Props {
+  mu: MURow
+  refresh: ReactNode
+
+  /**
+   * Sections after the members' condition.
+   */
+  children?: ReactNode
+}
+
 /**
  * The MU page's left column: who the MU is, then its members' condition.
  * Everything ranked lives in the rank map instead.
  */
-export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
+export function MUSidebar({ mu, refresh, children }: Props) {
   return (
     <DetailSidebar
       // MUs have no colour scheme, so a neutral wash stands in for the profile's.
@@ -51,6 +61,7 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
       </SidebarIdentity>
 
       <GroupCondition row={mu} />
+      {children}
     </DetailSidebar>
   )
 }

@@ -2,12 +2,12 @@ import { connection } from 'next/server'
 
 import { RelativeTime } from '@/components/relative-time'
 import { getSnapshot } from '@/lib/cache/memory'
-import { isOlderThan } from '@/lib/format'
+import { HOUR_MS, isOlderThan } from '@/lib/format'
 
 /**
  * A main cycle takes about an hour, so this means a couple of missed cycles.
  */
-const STALE_AFTER_MS = 3 * 60 * 60 * 1000
+const STALE_AFTER_MS = 3 * HOUR_MS
 
 /**
  * Reads the snapshot per request, so it must render inside a Suspense boundary.

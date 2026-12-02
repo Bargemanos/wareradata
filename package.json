@@ -15,7 +15,9 @@
     "scrape-main": "tsx scripts/scrape-main.ts",
     "scrape-factories": "tsx scripts/scrape-factories.ts",
     "record-battle-history": "tsx scripts/record-battle-history.ts",
-    "check-advisor": "tsx --env-file-if-exists=.env.local scripts/check-advisor.ts"
+    "check-advisor": "tsx --env-file-if-exists=.env.local scripts/check-advisor.ts",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -41,6 +43,7 @@
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
     "@eslint-react/eslint-plugin": "^5.30.3",
+    "@fast-check/vitest": "^0.6.1",
     "@next/eslint-plugin-next": "^16.4.6",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
@@ -49,9 +52,11 @@
     "eslint": "^10.15.0",
     "eslint-plugin-format": "^2.0.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "fast-check": "^4.11.0",
     "pino-pretty": "^13.2.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

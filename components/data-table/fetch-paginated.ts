@@ -10,7 +10,7 @@ import type { PagedResult, QueryParams } from '@/lib/query'
  */
 export async function fetchPaginated<T extends RowData>(
   endpoint: string,
-  { page, pageSize, sort, dir, filter, baseFilter }: QueryParams,
+  { page, pageSize, sort, dir, filter, baseFilter, columnFilters }: QueryParams,
 ): Promise<PagedResult<T>> {
   const params = new URLSearchParams({
     page: String(page),
@@ -28,6 +28,10 @@ export async function fetchPaginated<T extends RowData>(
 
   if (baseFilter) {
     params.set('baseFilter', baseFilter)
+  }
+
+  if (columnFilters) {
+    params.set('columnFilters', columnFilters)
   }
 
   const res = await fetch(`${endpoint}?${params.toString()}`)

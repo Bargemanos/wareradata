@@ -2,11 +2,11 @@ import type { EmployeeLike } from '../model'
 import type { AdvisorCompany, AdvisorInput } from '../types'
 import type { RuleContext, TraitRule } from './rules'
 
+import { DAY_MS } from '@/lib/format'
+
 import { effectiveManagerPct, HOURS_PER_DAY, payingDays, RULES, toolFits } from '../model'
 import { bonusPct, heldToolPct } from '../shared'
 import { gameTotals, HAPPINESS_CAP, MOVE_COST, REGION_TRAITS, RULE_CODES, ruleTotals } from './rules'
-
-const DAY_MS = HOURS_PER_DAY * 3600_000
 
 export interface SimCompany {
   c: AdvisorCompany

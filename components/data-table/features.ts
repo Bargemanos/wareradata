@@ -1,9 +1,18 @@
 import type { RowData, ColumnDef as TanstackColumnDef } from '@tanstack/react-table'
 
-import type { Category } from './column-categories'
+import type { ReactNode } from 'react'
 
+import type { Category } from './column-categories'
 import type { Range } from '@/lib/query'
-import { columnVisibilityFeature, metaHelper, rowSortingFeature, tableFeatures } from '@tanstack/react-table'
+import {
+  columnFilteringFeature,
+  columnVisibilityFeature,
+  filterFn_arrIncludesSome,
+  filterFn_inNumberRange,
+  metaHelper,
+  rowSortingFeature,
+  tableFeatures,
+} from '@tanstack/react-table'
 
 /**
  * `columnDef.meta` for every DataTable column, e.g. `meta: { align: 'right', width: 80 }`.
@@ -65,6 +74,12 @@ export interface DataColumnMeta {
    * Start the column hidden until the user turns it on in the Columns menu.
    */
   hiddenByDefault?: boolean
+
+  /**
+   * The values an `arrIncludesSome` filter offers; the rows are paged on the
+   * server, so TanStack's faceting can't list them.
+   */
+  filterOptions?: { value: string, label: ReactNode, text: string }[]
 }
 
 interface DataTableMeta {
@@ -78,6 +93,8 @@ interface DataTableMeta {
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   columnVisibilityFeature,
+  columnFilteringFeature,
+  filterFns: { arrIncludesSome: filterFn_arrIncludesSome, inNumberRange: filterFn_inNumberRange },
   columnMeta: metaHelper<DataColumnMeta>(),
   tableMeta: metaHelper<DataTableMeta>(),
 })

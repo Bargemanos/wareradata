@@ -5,6 +5,8 @@
 
 import { filter as liqeFilter, parse as liqeParse } from 'liqe'
 
+import { applyColumnFilters, parseColumnFilters } from './column-filters'
+
 export interface QueryParams {
   page: number
   pageSize: number
@@ -18,6 +20,11 @@ export interface QueryParams {
    * on the plain list pages.
    */
   baseFilter?: string
+
+  /**
+   * The table's column filters, serialized by `serializeColumnFilters`.
+   */
+  columnFilters?: string
 }
 
 const DEFAULT_PAGE_SIZE = 25
@@ -36,8 +43,9 @@ function parseQuery(searchParams: URLSearchParams): QueryParams {
   // Not lowercased: liqe matches values case-insensitively.
   const filter = (searchParams.get('filter') ?? '').trim()
   const baseFilter = (searchParams.get('baseFilter') ?? '').trim()
+  const columnFilters = searchParams.get('columnFilters') ?? ''
 
-  return { page, pageSize, sort, dir, filter, baseFilter }
+  return { page, pageSize, sort, dir, filter, baseFilter, columnFilters }
 }
 
 /**
@@ -209,8 +217,8 @@ function runLiqeFilter<T extends object>(rows: T[], expr: string, aliases: Field
 }
 
 /**
- * Filters with liqe (`country:nl -mu:"Bla" rank:[1 TO 100]`, or plain text),
- * then sorts and pages. `aliases` maps friendly field names to row keys.
+ * Filters with liqe (`country:nl -mu:"Bla" rank:[1 TO 100]`, or plain text) and
+ * the column filters, then sorts and pages. `aliases` maps friendly field names to row keys.
  */
 function applyStructuredQuery<T extends object>(
   rows: T[],
@@ -222,7 +230,8 @@ function applyStructuredQuery<T extends object>(
   // `base AND (user)`, but a broken or OR-ed user filter can never reach rows
   // outside the scope.
   const scoped = runLiqeFilter(rows, query.baseFilter ?? '', aliases)
-  const filtered = runLiqeFilter(scoped, normalizeEquals(query.filter), aliases)
+  const searched = runLiqeFilter(scoped, normalizeEquals(query.filter), aliases)
+  const filtered = applyColumnFilters(searched, parseColumnFilters(query.columnFilters ?? ''))
 
   return sortAndPaginate(filtered, query, sortValue)
 }
