@@ -9,7 +9,7 @@ import { DAY_MS, parseIso } from '@/lib/format'
 import { computeGearScore, deriveSlotSpecs } from '@/lib/gear/score'
 import { rankAll, toTier } from '@/lib/rows/lookups'
 import { computePoints } from '@/lib/scoring'
-import { classifyCombatMode, deriveSkillPointCost, ECO_SKILLS, skillPoints, WAR_SKILLS } from '@/lib/skills/classify'
+import { classifyWarShare, deriveSkillPointCost, ECO_SKILLS, skillPoints, WAR_SKILLS } from '@/lib/skills/classify'
 import { extractCasesByType, mergeCasesBreakdown } from '@/lib/warera/api'
 
 /**
@@ -146,11 +146,11 @@ function buildUserRow(u: User, ctx: UserRowContext) {
   const gearScore = gear ? computeGearScore(gear, slotSpecs, gearLookup) : null
   const warPoints = skillPoints(skills, WAR_SKILLS, skillCost)
   const ecoPoints = skillPoints(skills, ECO_SKILLS, skillCost)
-  const combatMode = classifyCombatMode(warPoints, ecoPoints)
 
   // Null when nothing is trained, so those rows sort last instead of tying with
   // pure eco.
   const warShare = warPoints + ecoPoints > 0 ? warPoints / (warPoints + ecoPoints) : null
+  const combatMode = classifyWarShare(warShare)
 
   // Case pulls: the per-type split (for the detail toggle), its merge into the
   // combined per-rarity flats (for the tables), and the official-odds weighted

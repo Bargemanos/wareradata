@@ -3,9 +3,9 @@ import type { AllianceRow, StrategicBonusRow } from '@/lib/rows'
 import { TierBadge } from '@/components/badges/tier-badge'
 import { AllianceAvatar } from '@/components/cells/alliance-avatar'
 import { LeaderCell } from '@/components/cells/leader-cell'
+import { ConditionSection } from '@/components/detail/condition-section'
 import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
-import { GroupCondition } from '@/components/detail/group-condition'
 import { StrategicBonusSection } from '@/components/detail/strategic-bonus-section'
 import { formatDate, formatNumber } from '@/lib/format'
 import { schemeRgb } from '@/lib/warera/color-schemes'
@@ -45,7 +45,13 @@ export function AllianceSidebar({ alliance: a, citizenCount, strategicBonus }: P
         <Fact label="Founded">{a.createdAt && formatDate(a.createdAt)}</Fact>
       </SidebarIdentity>
 
-      <GroupCondition row={a} title="Citizens" />
+      <ConditionSection
+        title="Citizens"
+        buffMix={a.buffMix}
+        health={a.avgHealth}
+        hunger={a.avgHunger}
+        warShare={a.avgWarShare}
+      />
       <StrategicBonusSection bonus={strategicBonus} scope="alliance" />
     </DetailSidebar>
   )
