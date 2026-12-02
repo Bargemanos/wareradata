@@ -16,8 +16,9 @@ import {
 } from 'recharts'
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
 import { ChartTooltip } from '@/components/chart/chart-tooltip'
-
 import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
+
+import { roundTicks } from '@/components/chart/ticks'
 import { COLOR } from '@/components/colors'
 import { ItemIcon } from '@/components/item-icon'
 import { Panel } from '@/components/panel'
@@ -41,18 +42,6 @@ interface Point {
    */
   value: number
   color: string
-}
-
-/**
- * Round-number axis ticks from 0 to just past `max`.
- */
-function ticks(max: number, count = 5): number[] {
-  const raw = max / count
-  const magnitude = 10 ** Math.floor(Math.log10(raw || 1))
-  const step = [1, 2, 2.5, 5, 10].map(factor => factor * magnitude).find(size => size >= raw) ?? raw
-  const steps = Math.max(1, Math.ceil(max / step))
-
-  return Array.from({ length: steps + 1 }, (_, index) => index * step)
 }
 
 /**
@@ -93,8 +82,8 @@ function EmployeeDot({ cx = 0, cy = 0, payload, labelled }: {
  * cost more than they make.
  */
 function Scatter({ points }: { points: Point[] }) {
-  const xTicks = ticks(Math.max(1, ...points.map(point => point.wage)))
-  const yTicks = ticks(Math.max(1, ...points.map(point => point.value)))
+  const xTicks = roundTicks(Math.max(1, ...points.map(point => point.wage)))
+  const yTicks = roundTicks(Math.max(1, ...points.map(point => point.value)))
   const xMax = xTicks.at(-1)!
   const edge = Math.min(xMax, yTicks.at(-1)!)
   const lossWedge = [{ wage: 0, value: 0 }, { wage: edge, value: edge }, { wage: xMax, value: edge }]

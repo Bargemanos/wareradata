@@ -14,6 +14,7 @@ import { PercentBar } from '@/components/cells/percent-bar'
 import { UserNameCell } from '@/components/cells/user-name-cell'
 import { ChartTooltip } from '@/components/chart/chart-tooltip'
 import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
+import { roundTicks } from '@/components/chart/ticks'
 import { COLOR } from '@/components/colors'
 import { TableFrame } from '@/components/data-table/table-frame'
 import { BarRow } from '@/components/detail/bar-row'
@@ -65,6 +66,13 @@ interface Inactive {
 
 const HORIZONS = [1, 2, 4, 8, 12, 24]
 const HOURS = HORIZONS.at(-1)!
+
+/**
+ * A headline's label: 0 hours is what the members can hit right now.
+ */
+function horizonLabel(hours: number): string {
+  return hours ? `Next ${hours}h` : 'Now'
+}
 
 /**
  * The game caps battle bonus at 105%, 135% in revolts.
@@ -142,9 +150,9 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 
       <Panel className="space-y-5">
         <SectionHeading title="Damage potential" />
-        <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
-          {HORIZONS.map(hours => (
-            <Kpi key={hours} label={`Next ${hours}h`} value={<CompactNumber value={totalAfter(total, hours)} />} />
+        <div className="grid grid-cols-4 gap-4 sm:grid-cols-7">
+          {[0, ...HORIZONS].map(hours => (
+            <Kpi key={hours} label={horizonLabel(hours)} value={<CompactNumber value={totalAfter(total, hours)} />} />
           ))}
         </div>
         <PotentialChart running={total} start={props.start} />
@@ -280,6 +288,7 @@ const STEPS_PER_HOUR = 60 / STEP_MINUTES
  * The running total as an area with hour marks, and a crosshair tooltip.
  */
 function PotentialChart({ running, start }: { running: number[], start: number }) {
+  const yTicks = roundTicks(running.at(-1) || 1, 4)
   const points = running.map((total, step) => ({ hours: step / STEPS_PER_HOUR, total }))
 
   return (
@@ -297,7 +306,13 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           // The first marks crowd each other on phones.
           interval="preserveStartEnd"
         />
-        <YAxis {...CHART_AXIS} width={44} tickFormatter={formatCompact} />
+        <YAxis
+          {...CHART_AXIS}
+          width={44}
+          domain={[0, yTicks.at(-1)!]}
+          ticks={yTicks}
+          tickFormatter={formatCompact}
+        />
         <Tooltip
           cursor={{ stroke: 'var(--muted-foreground)' }}
           isAnimationActive={false}
@@ -334,7 +349,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
   )
 }
 
-const SIDEBAR_HORIZONS = [1, 4, 8, 24]
+const SIDEBAR_HORIZONS = [0, 1, 4, 8, 24]
 
 /**
  * The headline numbers in the MU sidebar, so every tab shows them.
@@ -365,7 +380,7 @@ function DamagePotentialSectionInner(props: Props) {
         {SIDEBAR_HORIZONS.map(hours => (
           <BarRow
             key={hours}
-            label={`Next ${hours}h`}
+            label={horizonLabel(hours)}
             segments={[{ key: 'damage', value: totalAfter(total, hours), color: COLOR.red }]}
             total={final}
             value={<CompactNumber value={totalAfter(total, hours)} />}
