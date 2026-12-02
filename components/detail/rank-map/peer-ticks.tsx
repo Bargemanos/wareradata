@@ -7,8 +7,8 @@ import type { PeerTick } from './peers'
 import { createContext, use, useState } from 'react'
 
 import { Flag } from '@/components/flag'
-import { formatRank, ofFirst } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
+import { formatNumber, formatRank, ofFirst } from '@/lib/format'
 import { valueShare } from './scale'
 
 import { TickLabel, TickMarker, TickTrack } from './tick-track'
@@ -58,26 +58,23 @@ export function RankMapViews({ children }: { children: ReactNode }) {
   )
 }
 
-export function ViewSwitch({ labels }: { labels: Record<RankMapView, string> }) {
+/**
+ * Picks the set the rank map compares with, each tab named with its size.
+ */
+export function ViewTabs({ tabs }: { tabs: Record<RankMapView, { label: string, count: number }> }) {
   const { view, show } = usePeers()
 
   return (
-    <span className="inline-flex rounded-md border p-0.5 text-xs">
-      {(['peers', 'members'] as const).map(v => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={view === v}
-          className={cn(
-            'rounded px-2 py-0.5',
-            view === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-          )}
-          onClick={() => show(v)}
-        >
-          {labels[v]}
-        </button>
-      ))}
-    </span>
+    <Tabs value={view} onValueChange={next => show(next as RankMapView)}>
+      <TabsList className="mb-1">
+        {(['peers', 'members'] as const).map(v => (
+          <TabsTab key={v} value={v} className="inline-flex items-baseline gap-1.5 first:pl-0">
+            {tabs[v].label}
+            <span className="text-muted-foreground/70 text-xs tabular-nums">{formatNumber(tabs[v].count)}</span>
+          </TabsTab>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 

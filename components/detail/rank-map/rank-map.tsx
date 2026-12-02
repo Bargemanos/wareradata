@@ -12,7 +12,7 @@ import { formatNumber, formatRank, ofFirst, topPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { HighlightedPlayerName, MemberTicks } from './member-ticks'
 import { memberRanks } from './members'
-import { PeerTicks, RankMapViews, ViewSwitch } from './peer-ticks'
+import { PeerTicks, RankMapViews, ViewTabs } from './peer-ticks'
 import { peerRows, rowKey } from './peers'
 import { RANK_MARKS, rankPosition, VALUE_MARKS, valuePosition } from './scale'
 
@@ -106,10 +106,17 @@ const MARKS: Record<RankMapView, typeof RANK_MARKS> = { peers: VALUE_MARKS, memb
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /**
+ * "25 members", "1 MU mate".
+ */
+function memberLabel({ rows, noun }: { rows: unknown[], noun: string }) {
+  return `${formatNumber(rows.length)} ${noun}${rows.length === 1 ? '' : 's'}`
+}
+
+/**
  * Every stat as a dot on one shared track, so strong and weak spots read at a
  * glance. With peers, the track is the share of the #1's value and every other
  * member of the ranked set is a tick on it; with members, it's the rank and
- * each member is a tick ranked among all players. With both, a switch picks.
+ * each member is a tick ranked among all players. With both, tabs pick.
  */
 export function RankMap({ name, groups, total, unit, peers: allPeers, members }: Props) {
   // Alone in its set (the only MU of its country), there's nothing to compare with.
@@ -120,6 +127,7 @@ export function RankMap({ name, groups, total, unit, peers: allPeers, members }:
   // Without peers, the rank view shows even with no members to tick.
   const views = [...(peers ? ['peers' as const] : []), ...(memberSet || !peers ? ['members' as const] : [])]
   const hide = (view: RankMapView) => (views.length > 1 ? HIDE[view] : '')
+  const peerLabel = peers?.scope ? `${capitalize(unit)} ${peers.scope}` : `All ${unit}`
 
   return (
     <Panel as="section">
@@ -135,21 +143,19 @@ export function RankMap({ name, groups, total, unit, peers: allPeers, members }:
             )}
             {(memberSet || !peers) && <span className={hide('members')}>{formatNumber(total)} {unit}</span>}
           </h2>
-          {/* The switch sits last so a changing caption can't push it around. */}
-          <span className="text-muted-foreground ml-auto inline-flex items-center gap-3 text-xs">
-            {memberSet && memberSet.rows.length > 0 && (
-              <span className={cn('inline-flex items-center gap-1.5', hide('members'))}>
-                {formatNumber(memberSet.rows.length)} {memberSet.noun}{memberSet.rows.length === 1 ? '' : 's'},
-                {' '}
-                among {formatNumber(memberSet.players)} players
-                <HighlightedPlayerName members={memberSet.rows} />
-              </span>
-            )}
-            {memberSet && views.length > 1 && (
-              <ViewSwitch labels={{ peers: capitalize(unit), members: `${capitalize(memberSet.noun)}s` }} />
-            )}
+          <span className="text-muted-foreground ml-auto inline-flex items-center text-xs">
+            {memberSet && views.length === 1 && memberSet.rows.length > 0 && memberLabel(memberSet)}
+            {memberSet && <HighlightedPlayerName members={memberSet.rows} />}
           </span>
         </div>
+        {peerSet && memberSet && views.length > 1 && (
+          <ViewTabs
+            tabs={{
+              peers: { label: peerLabel, count: peerSet.count + 1 },
+              members: { label: `${capitalize(memberSet.noun)}s`, count: memberSet.rows.length },
+            }}
+          />
+        )}
 
         {/* Lines up with the track column of the rows below. */}
         <div className={cn('text-muted-foreground relative hidden h-6 text-[10px] sm:block', TRACK_INSET)}>
@@ -158,7 +164,7 @@ export function RankMap({ name, groups, total, unit, peers: allPeers, members }:
               {MARKS[view].map(m => (
                 <span
                   key={m.label}
-                  className="absolute top-2 -translate-x-1/2 tabular-nums"
+                  className="absolute top-2 -translate-x-1/2 whitespace-nowrap tabular-nums"
                   style={{ left: `${m.at}%` }}
                 >
                   {m.label}
