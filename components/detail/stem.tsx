@@ -26,19 +26,19 @@ interface StemProps {
 export function Stem({ pct, color, from = 'left', dot = true }: StemProps) {
   return (
     <>
-      {/* Fades in toward the dot and glows, so the stem reads bright without muddying the track. */}
+      {/* Brightens toward the dot and glows; a tinted start keeps it one continuous line. */}
       <div
         className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full opacity-85"
         style={{
           [from]: 0,
           width: `${pct}%`,
-          background: `linear-gradient(to ${from === 'left' ? 'right' : 'left'}, transparent, ${color})`,
+          background: `linear-gradient(to ${from === 'left' ? 'right' : 'left'}, color-mix(in oklch, ${color} 35%, transparent), ${color})`,
           filter: `drop-shadow(0 0 3px ${color})`,
         }}
       />
       {dot && (
         <div
-          className="ring-card absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
+          className="ring-card absolute top-1/2 z-1 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
           style={{ left: `${from === 'left' ? pct : 100 - pct}%`, background: color }}
         />
       )}
