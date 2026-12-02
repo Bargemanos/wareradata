@@ -10,6 +10,7 @@ import { cache } from 'react'
 import { CountrySidebar } from '@/components/country/country-sidebar'
 import { DetailLayout } from '@/components/detail/detail-sidebar'
 import { GovernmentSection } from '@/components/detail/government-section'
+import { peersOf } from '@/components/detail/rank-map/peers'
 import { RankMap } from '@/components/detail/rank-map/rank-map'
 import {
   decimalRankRow,
@@ -138,10 +139,7 @@ export default async function CountryDetailPage({ params }: PageProps) {
             total={countries.length}
             unit="countries"
             groups={rankGroups(c)}
-            peers={{
-              selfId: c.id,
-              all: countries.map(p => ({ id: p.id, name: p.name, code: p.code, groups: rankGroups(p) })),
-            }}
+            peers={peersOf(c, countries, rankGroups, p => p.code)}
             members={{ ...citizens, noun: 'citizen' }}
           />
         )}

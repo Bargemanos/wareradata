@@ -9,6 +9,7 @@ import { cache } from 'react'
 
 import { DetailLayout } from '@/components/detail/detail-sidebar'
 import { MembersSection } from '@/components/detail/members-section'
+import { countryPeers } from '@/components/detail/rank-map/peers'
 import {
   GROUP_COLOR,
   pointsGroup,
@@ -86,10 +87,7 @@ export default async function MUDetailPage({ params }: PageProps) {
         total={mus.length}
         unit="MUs"
         groups={rankGroups(mu)}
-        peers={{
-          selfId: mu.id,
-          all: mus.map(m => ({ id: m.id, name: m.name, code: m.countryCode, groups: rankGroups(m) })),
-        }}
+        peers={countryPeers(mu, mus, rankGroups)}
         baseFilter={`muId:${mu.id}`}
         omitColumns={['muName']}
       />
