@@ -8,14 +8,12 @@ import {
   CartesianGrid,
   ComposedChart,
   Scatter as RechartsScatter,
-  Tooltip as RechartsTooltip,
   ReferenceLine,
   ResponsiveContainer,
   XAxis,
   YAxis,
 } from 'recharts'
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
-import { ChartTooltip } from '@/components/chart/chart-tooltip'
 import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
 
 import { roundTicks } from '@/components/chart/ticks'
@@ -45,8 +43,9 @@ interface Point {
 }
 
 /**
- * One employee's dot. Larger dots have more room to train, the cheapest upside
- * to act on; the extremes carry their name so they read without hovering.
+ * One employee's dot, with their breakdown on hover. Larger dots have more room
+ * to train, the cheapest upside to act on; the extremes carry their name so they
+ * read without hovering.
  */
 function EmployeeDot({ cx = 0, cy = 0, payload, labelled }: {
   cx?: number
@@ -60,14 +59,27 @@ function EmployeeDot({ cx = 0, cy = 0, payload, labelled }: {
 
   return (
     <g>
-      <circle
-        cx={cx}
-        cy={cy}
-        r={4 + potentialLeft(payload.employee) * 0.4}
-        fill={payload.color}
-        fillOpacity={0.85}
-        className="stroke-card hover:stroke-foreground cursor-help stroke-[1.5]"
-      />
+      <Tooltip>
+        <TooltipTrigger
+          render={(
+            <circle
+              cx={cx}
+              cy={cy}
+              r={4 + potentialLeft(payload.employee) * 0.4}
+              fill={payload.color}
+              fillOpacity={0.85}
+              className="stroke-card hover:stroke-foreground cursor-help stroke-[1.5] outline-none"
+            />
+          )}
+        />
+        {/* Beside the dot, so a tall breakdown shifts to stay on screen rather than running below it. */}
+        <TooltipContent side="right" sideOffset={10}>
+          <EmployeeBreakdown
+            employee={payload.employee}
+            factory={<><ItemIcon code={payload.factory.itemCode} small /> {payload.factory.name}</>}
+          />
+        </TooltipContent>
+      </Tooltip>
       {labelled.has(payload) && (
         <text x={cx + 9} y={cy + 3} className="fill-foreground pointer-events-none text-[11px]">
           {payload.employee.name}
@@ -115,25 +127,6 @@ function Scatter({ points }: { points: Point[] }) {
             position: 'insideLeft',
             offset: 10,
             style: { ...CHART_AXIS.tick, textAnchor: 'middle' },
-          }}
-        />
-        <RechartsTooltip
-          cursor={false}
-          shared={false}
-          isAnimationActive={false}
-          allowEscapeViewBox={{ x: false, y: true }}
-          wrapperStyle={{ zIndex: 50 }}
-          content={({ active, payload }) => {
-            const point = payload?.[0]?.payload as Point | undefined
-
-            return active && point?.employee && (
-              <ChartTooltip>
-                <EmployeeBreakdown
-                  employee={point.employee}
-                  factory={<><ItemIcon code={point.factory.itemCode} small /> {point.factory.name}</>}
-                />
-              </ChartTooltip>
-            )
           }}
         />
         <Area
