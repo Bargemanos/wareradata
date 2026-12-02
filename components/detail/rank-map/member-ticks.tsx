@@ -7,6 +7,7 @@ import type { MemberRanks, PlayerStat } from './members'
 import { useQueryState } from 'nuqs'
 import { use, useEffect, useState } from 'react'
 
+import { StemDot } from '@/components/detail/stem'
 import { UserHoverCard } from '@/components/user-hover-card'
 import { formatRank, topPercent } from '@/lib/format'
 import { HighlightedPlayerContext } from './highlighted-player-context'
@@ -14,8 +15,6 @@ import { memberTicks } from './members'
 
 import { rankPosition } from './scale'
 import { TickLabel, TickMarker, TickTrack } from './tick-track'
-
-const DOT = 'ring-card rounded-full bg-white ring-2'
 
 export function HighlightedPlayerProvider({ children }: { children: ReactNode }) {
   const [hovered, setHovered] = useState<string | null>(null)
@@ -58,7 +57,7 @@ export function HighlightedPlayerName({ members }: { members: MemberRanks[] }) {
 
   return pinnedMember && (
     <span className="text-foreground ml-2 inline-flex items-center gap-1.5" data-keeps-pin>
-      <span className={`size-2.5 ${DOT}`} />
+      <span className="ring-card size-2.5 rounded-full bg-white ring-2" />
       <UserHoverCard userId={pinnedMember.id}>
         <span className="cursor-default underline decoration-dotted underline-offset-2">
           {pinnedMember.username}
@@ -107,12 +106,7 @@ export function MemberTicks({ stat, members, players, color }: MemberTicksProps)
       hover={hover}
       pick={pin}
     >
-      {pinnedAt != null && (
-        <div
-          className={`absolute top-1/2 z-10 size-3 -translate-x-1/2 -translate-y-1/2 ${DOT}`}
-          style={{ left: `${pinnedAt}%` }}
-        />
-      )}
+      {pinnedAt != null && <StemDot at={pinnedAt} color="white" className="z-10" />}
       {hoveredAt != null && <TickMarker at={hoveredAt} />}
       {labelled && rank != null && (
         <TickLabel at={rankPosition(rank, players)}>

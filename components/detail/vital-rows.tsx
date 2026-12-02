@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { Drumstick, Heart } from 'lucide-react'
 
 import { Stem, StemTrack } from '@/components/detail/stem'
@@ -20,7 +22,7 @@ export function VitalRows({ health, hunger }: { health: number | null, hunger: n
  */
 function VitalRow({ label, icon, value }: {
   label: string
-  icon: React.ReactNode
+  icon: ReactNode
   value: number | null
 }) {
   if (value == null) {

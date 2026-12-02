@@ -36,13 +36,23 @@ export function Stem({ pct, color, from = 'left', dot = true }: StemProps) {
           filter: `drop-shadow(0 0 3px ${color})`,
         }}
       />
-      {dot && (
-        <div
-          className="ring-card absolute top-1/2 z-1 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
-          style={{ left: `${from === 'left' ? pct : 100 - pct}%`, background: color }}
-        />
-      )}
+      {dot && <StemDot at={from === 'left' ? pct : 100 - pct} color={color} />}
     </>
+  )
+}
+
+/**
+ * The ringed dot at a stem's tip, above any line on the track.
+ */
+export function StemDot({ at, color, className }: { at: number, color: string, className?: string }) {
+  return (
+    <div
+      className={cn(
+        'ring-card absolute top-1/2 z-1 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2',
+        className,
+      )}
+      style={{ left: `${at}%`, background: color }}
+    />
   )
 }
 
