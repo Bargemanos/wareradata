@@ -30,6 +30,7 @@ export function buildMURows(mus: MU[], userRows: UserRow[], lookups: Lookups): M
         : 0
 
       const region = m.region ? lookups.regionById.get(m.region) : undefined
+      const sponsor = m.sponsorCountry ? lookups.countryById.get(m.sponsorCountry) : undefined
       const leader = leaderFields(m.user ?? null, lookups)
 
       // MUs are headquartered in a region; the region's *initial* country is
@@ -73,6 +74,11 @@ export function buildMURows(mus: MU[], userRows: UserRow[], lookups: Lookups): M
         reputationRank: null,
         terrain: r?.muTerrain?.value ?? null,
         terrainRank: null,
+        type: m.type ?? 'paramilitary',
+        typeLockedUntil: m.typeLockedUntil ?? null,
+        sponsorCountryCode: sponsor?.code ?? null,
+        sponsorCountryId: m.sponsorCountry ?? null,
+        sponsorCountryName: sponsor?.name ?? null,
         wealthRank: null,
         wealth: r?.muWealth?.value ?? null,
         weeklyDamage: r?.muWeeklyDamages?.value ?? null,

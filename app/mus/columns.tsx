@@ -6,6 +6,7 @@ import type { MURow } from '@/lib/rows'
 
 import { GroupCell } from '@/components/cells/group-cell'
 import { IdentityCell } from '@/components/cells/identity-cell'
+import { MuTypeCell } from '@/components/cells/mu-type-cell'
 import { buildColumns } from '@/components/data-table/column-categories'
 import {
   avgLevelColumn,
@@ -77,21 +78,15 @@ export const muColumns: ColumnDef<MURow>[] = buildColumns<MURow>(
       localeNumberColumn<MURow>('terrain', 'Terrain', { heat: 'median', width: 105 }),
     ],
     muSpecific: [
+      {
+        accessorKey: 'type',
+        header: 'Type',
+        cell: ({ row }) => <MuTypeCell mu={row.original} />,
+        meta: { width: 170 },
+      },
       localeNumberColumn<MURow>('reputation', 'Reputation', { heat: 'median', heatCenter: 0, width: 135 }),
-      {
-        accessorKey: 'dormitoriesLevel',
-        header: 'Dorms',
-        cell: ({ row }) => row.original.dormitoriesLevel ?? null,
-        sortDescFirst: true,
-        meta: { heat: 'median', align: 'right', width: 105 },
-      },
-      {
-        accessorKey: 'headquartersLevel',
-        header: 'HQ',
-        cell: ({ row }) => row.original.headquartersLevel ?? null,
-        sortDescFirst: true,
-        meta: { heat: 'median', heatCenter: 2.5, align: 'right', width: 80 },
-      },
+      localeNumberColumn<MURow>('dormitoriesLevel', 'Dorms', { heat: 'median', width: 105 }),
+      localeNumberColumn<MURow>('headquartersLevel', 'HQ', { heat: 'median', heatCenter: 2.5, width: 80 }),
     ],
     wealth: [
       ...wealthColumns<MURow>('memberWealth', 'members'),
