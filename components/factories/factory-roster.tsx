@@ -20,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { EmployeeBreakdown } from './employee-breakdown'
 
+import { FactoryNet } from './factory-net'
 import { ENGINE_FILL, goldSigned, humanizeCode, humanizeItem, netClass, STAFF_FILL } from './format'
 import { TraitIcon } from './trait-icon'
 import { hasTraitIcon } from './trait-icons'
@@ -410,10 +411,8 @@ export function FactoryRoster({ rows, totals, open, onToggle }: Props) {
             )}
           </div>
         </TableCell>
-        <TableCell className={cn('text-right font-medium tabular-nums', netClass(row.netPerDay))}>
-          {row.isIdle
-            ? <span className="text-muted-foreground font-normal">{row.disabled ? 'disabled' : 'idle'}</span>
-            : goldSigned(row.netPerDay)}
+        <TableCell className="text-right font-medium tabular-nums">
+          <FactoryNet row={row} />
         </TableCell>
       </TableRow>
     )

@@ -28,6 +28,7 @@ import { potentialLeft } from '@/lib/factories/employee-stats'
 import { cn } from '@/lib/utils'
 
 import { EmployeeBreakdown } from './employee-breakdown'
+import { FactoryNet } from './factory-net'
 import { ENGINE_FILL, goldSigned, itemColors, netClass } from './format'
 
 interface Point {
@@ -267,7 +268,11 @@ function FactoryBreakdown({ row, parts }: { row: FactoryLedgerRow, parts: Segmen
   )
 }
 
-const BAR_ROW = 'hover:bg-foreground/5 flex h-[22px] cursor-help items-center gap-1.5 rounded-sm'
+/**
+ * Each row spans the two shared columns, so every name lines up and the name
+ * column grows with the longest one, up to a cap.
+ */
+const BAR_ROW = 'hover:bg-foreground/5 col-span-2 grid h-[22px] cursor-help grid-cols-subgrid items-center rounded-sm'
 
 /**
  * Production points per factory on one scale, stacked engine-first then each
@@ -278,7 +283,7 @@ function OutputBars({ rows }: { rows: FactoryLedgerRow[] }) {
   const max = Math.max(1, ...rows.map(row => row.pointsPerDay))
 
   return (
-    <div className="text-[11px] tabular-nums">
+    <div className="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] tabular-nums">
       {rows.map((row) => {
         const parts = segments(row, best)
 
@@ -286,11 +291,15 @@ function OutputBars({ rows }: { rows: FactoryLedgerRow[] }) {
           // One hover target per row, so the tooltip explains the whole bar.
           <Tooltip key={row.id}>
             <TooltipTrigger render={<div className={BAR_ROW} />}>
-              <span className="text-muted-foreground w-8 shrink-0 text-right">{row.name}</span>
-              <div style={{ width: `calc((100% - 7rem) * ${row.pointsPerDay / max})` }}>
-                <StackedBar className="h-[15px]" segments={parts} />
+              <span className="text-muted-foreground max-w-32 truncate text-right sm:max-w-40">{row.name}</span>
+              <div className="flex min-w-0 items-center gap-1.5">
+                {!row.isIdle && (
+                  <div className="shrink-0" style={{ width: `calc((100% - 4.5rem) * ${row.pointsPerDay / max})` }}>
+                    <StackedBar className="h-[15px]" segments={parts} />
+                  </div>
+                )}
+                <FactoryNet row={row} />
               </div>
-              <span className={row.netPerDay >= 0 ? 'text-green' : 'text-red'}>{goldSigned(row.netPerDay)}</span>
             </TooltipTrigger>
             <TooltipContent side="top" className="max-w-none">
               <FactoryBreakdown row={row} parts={parts} />
