@@ -6,9 +6,9 @@ import { MuTypeBadge } from '@/components/badges/mu-type-badge'
 import { TierBadge } from '@/components/badges/tier-badge'
 import { CountryCell } from '@/components/cells/country-cell'
 import { LeaderCell } from '@/components/cells/leader-cell'
+import { ConditionSection } from '@/components/detail/condition-section'
 import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
-import { GroupCondition } from '@/components/detail/group-condition'
 import { formatDate, formatNumber } from '@/lib/format'
 
 interface Props {
@@ -60,7 +60,13 @@ export function MUSidebar({ mu, refresh, children }: Props) {
         <Fact label="Dormitories">{level(mu.dormitoriesLevel)}</Fact>
       </SidebarIdentity>
 
-      <GroupCondition row={mu} title="Members" />
+      <ConditionSection
+        title="Members"
+        buffMix={mu.buffMix}
+        health={mu.avgHealth}
+        hunger={mu.avgHunger}
+        warShare={mu.avgWarShare}
+      />
       {children}
     </DetailSidebar>
   )

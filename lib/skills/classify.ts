@@ -95,14 +95,3 @@ export function classifyWarShare(warShare: number | null): CombatMode {
 
   return 'hybrid'
 }
-
-/**
- * Classify a player from their war and eco point totals. With no investment in
- * either, they're 'untrained'; otherwise the war share of the war+eco total
- * decides via {@link classifyWarShare}.
- */
-export function classifyCombatMode(warPoints: number, ecoPoints: number): CombatMode {
-  const total = warPoints + ecoPoints
-
-  return classifyWarShare(total > 0 ? warPoints / total : null)
-}

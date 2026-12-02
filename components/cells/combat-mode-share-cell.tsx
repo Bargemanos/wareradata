@@ -6,6 +6,7 @@ import { StackedBarCell } from '@/components/cells/stacked-bar-cell'
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
 import { ECO_COLOR, leanSegments, WAR_COLOR } from '@/components/colors'
 import { EmptyDash } from '@/components/empty-dash'
+import { StackedBar } from '@/components/stacked-bar'
 
 interface Props {
   /**
@@ -64,9 +65,7 @@ function LeanRow({ label, pct, color, icon }: { label: string, pct: number, colo
     <div className="flex items-center gap-2 text-xs">
       {icon}
       <span className="w-8">{label}</span>
-      <div className="bg-white/10 h-1 flex-1 overflow-hidden rounded-full">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </div>
+      <StackedBar className="h-1 flex-1 bg-white/10" total={100} segments={[{ key: label, value: pct, color }]} />
       <span className="w-9 text-right tabular-nums">
         {pct}
         %

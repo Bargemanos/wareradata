@@ -4,9 +4,9 @@ import type { ActiveBattleSummary, CountryRow, StrategicBonusRow } from '@/lib/r
 import { BattleCountBadge } from '@/components/badges/battle-count-badge'
 import { TierBadge } from '@/components/badges/tier-badge'
 import { HeatCell } from '@/components/data-table/heat-cell'
+import { ConditionSection } from '@/components/detail/condition-section'
 import { DetailSidebar, Fact, SidebarIdentity, SidebarSection } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
-import { GroupCondition } from '@/components/detail/group-condition'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { StrategicBonusSection } from '@/components/detail/strategic-bonus-section'
 import { Flag } from '@/components/flag'
@@ -66,7 +66,13 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
         </dl>
       </SidebarSection>
 
-      <GroupCondition row={c} title="Citizens" />
+      <ConditionSection
+        title="Citizens"
+        buffMix={c.buffMix}
+        health={c.avgHealth}
+        hunger={c.avgHunger}
+        warShare={c.avgWarShare}
+      />
       <StrategicBonusSection bonus={strategicBonus} scope="country" />
     </DetailSidebar>
   )

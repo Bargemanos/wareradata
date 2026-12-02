@@ -3,6 +3,7 @@ import type { BuffMix } from '@/lib/rows'
 import { StackedBarCell } from '@/components/cells/stacked-bar-cell'
 import { buffSegments, COLOR } from '@/components/colors'
 import { EmptyDash } from '@/components/empty-dash'
+import { StackedBar } from '@/components/stacked-bar'
 import { percentOf } from '@/lib/format'
 
 interface Props {
@@ -19,9 +20,7 @@ function BreakdownRow({ label, n, total, color }: { label: string, n: number, to
   return (
     <div className="flex items-center gap-2">
       <span className="w-12">{label}</span>
-      <div className="h-1 w-16 overflow-hidden rounded-full bg-white/15">
-        <div className="h-full rounded-full" style={{ width: `${percentOf(n, total)}%`, backgroundColor: color }} />
-      </div>
+      <StackedBar className="h-1 w-16 bg-white/15" total={total} segments={[{ key: label, value: n, color }]} />
       <span className="ml-auto whitespace-nowrap tabular-nums">
         {n}
         {' '}

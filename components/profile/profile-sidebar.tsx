@@ -11,13 +11,12 @@ import { CountryCell } from '@/components/cells/country-cell'
 import { GroupCell } from '@/components/cells/group-cell'
 import { LevelTooltipContent } from '@/components/cells/level-tooltip-content'
 import { PrestigeSkull } from '@/components/cells/prestige-skull'
+import { ConditionSection } from '@/components/detail/condition-section'
 import { DetailSidebar, Fact, SidebarIdentity, SidebarSection } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
 import { GearBand } from '@/components/detail/gear-band'
 import { SectionHeading } from '@/components/detail/section-heading'
-import { VitalRows } from '@/components/detail/vital-rows'
 import { CasesSummary } from '@/components/profile/cases-summary'
-import { SkillSplit } from '@/components/profile/skill-split'
 import { RelativeTime } from '@/components/relative-time'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -117,18 +116,12 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
         </SidebarSection>
       )}
 
-      {(user.health != null || user.hunger != null) && (
-        <SidebarSection>
-          <SectionHeading title="Vitals" />
-          <dl className="space-y-1.5">
-            <VitalRows health={user.health} hunger={user.hunger} />
-          </dl>
-        </SidebarSection>
-      )}
-
-      <SidebarSection>
-        <SkillSplit mode={user.combatMode} warPoints={user.warPoints} ecoPoints={user.ecoPoints} />
-      </SidebarSection>
+      <ConditionSection
+        title="Condition"
+        health={user.health}
+        hunger={user.hunger}
+        warShare={user.warShare}
+      />
 
       <SidebarSection>
         <CasesSummary combinedOpened={user.casesOpened} rank={user.casesOpenedRank} rankOf={total} {...cases} />
