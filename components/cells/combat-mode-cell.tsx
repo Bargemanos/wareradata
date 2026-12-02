@@ -8,6 +8,7 @@ import { StackedBarCell } from '@/components/cells/stacked-bar-cell'
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
 import { ECO_COLOR, WAR_COLOR } from '@/components/colors'
 import { EmptyDash } from '@/components/empty-dash'
+import { StackedBar } from '@/components/stacked-bar'
 import { formatRank, percentOf } from '@/lib/format'
 
 interface Props {
@@ -93,9 +94,7 @@ function BreakdownRow({ label, value, total, color, icon }: {
           %
         </span>
       </div>
-      <div className="bg-white/10 mt-1 h-1.5 overflow-hidden rounded-full">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </div>
+      <StackedBar className="mt-1 h-1.5 bg-white/10" total={total} segments={[{ key: label, value, color }]} />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { StackedBar } from '@/components/stacked-bar'
 import { EMPTY } from '@/lib/format'
 import { heatColor, heatTextColor } from '@/lib/utils'
 
@@ -36,9 +37,7 @@ export function FillBar({ pct, icon }: Props) {
   return (
     <div className="flex items-center gap-2">
       {icon}
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </div>
+      <StackedBar className="h-1.5 flex-1 bg-white/10" total={100} segments={[{ key: 'fill', value: pct, color }]} />
       <span className="w-9 text-right text-[11px] tabular-nums" style={{ color: textColor }}>
         {pct}
         %
