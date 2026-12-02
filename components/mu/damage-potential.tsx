@@ -13,7 +13,16 @@ import {
 } from 'nuqs'
 
 import { Suspense } from 'react'
-import { Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  AreaChart,
+  Tooltip as RechartsTooltip,
+  ReferenceDot,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts'
 
 import { BuffBadge } from '@/components/badges/buff-badge'
 import { CompactNumber } from '@/components/cells/compact-number'
@@ -33,6 +42,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   HELP_EVERY_HOURS,
   memberPotential,
@@ -41,17 +51,22 @@ import {
   STEP_MINUTES,
   totalAfter,
 } from '@/lib/combat/potential'
-import { formatCompactFixed, formatDuration, HOUR_MS, percentOf, plural } from '@/lib/format'
+import { formatCompactFixed, formatDuration, formatRelativeTime, HOUR_MS, percentOf } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type MemberUser = Pick<
   UserRow,
-  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt'
+  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt' | 'lastConnectionAt'
 >
 
 interface PotentialMember {
   user: MemberUser
   fighter: Fighter
+
+  /**
+   * False when the game counts them as inactive: shown, never counted.
+   */
+  active: boolean
 }
 
 interface Props {
@@ -62,14 +77,6 @@ interface Props {
    * The forecast's start, from the server so both renders agree.
    */
   start: number
-}
-
-/**
- * Members the game counts as inactive, left out of the forecast.
- */
-interface Inactive {
-  members: number
-  days: number
 }
 
 const HORIZONS = [1, 2, 4, 8, 12, 24]
@@ -125,7 +132,7 @@ function usePotential({ members, rules, start }: Props) {
     ...member,
     bars: startingBars(member.fighter, scenario, start),
     running: memberPotential(member.fighter, scenario, rules, start, HOURS),
-    counted: !scenario.out.includes(member.user.id),
+    counted: member.active && !scenario.out.includes(member.user.id),
   }))
 
   const counted = rows.filter(row => row.counted)
@@ -138,7 +145,7 @@ function usePotential({ members, rules, start }: Props) {
  * The MU page's Potential tab: how much damage the members can still add over
  * the next hours, for a battle bonus and assumptions the viewer sets.
  */
-export function DamagePotential(props: Props & { inactive: Inactive }) {
+export function DamagePotential(props: Props & { inactiveDays: number }) {
   return (
     <Suspense>
       <DamagePotentialInner {...props} />
@@ -146,10 +153,15 @@ export function DamagePotential(props: Props & { inactive: Inactive }) {
   )
 }
 
-function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inactive }) {
+function DamagePotentialInner({ inactiveDays, ...props }: Props & { inactiveDays: number }) {
   const { scenario, setScenario, rows, countedMembers, total } = usePotential(props)
   const setOut = (out: string[]) => setScenario({ out: out.length ? out : null })
-  const sorted = rows.toSorted((left, right) => (right.running.at(-1) ?? 0) - (left.running.at(-1) ?? 0))
+  const active = rows.filter(row => row.active)
+
+  // Inactive members last: their full bars would put them on top.
+  const sorted = rows.toSorted((left, right) => (
+    Number(right.active) - Number(left.active) || (right.running.at(-1) ?? 0) - (left.running.at(-1) ?? 0)
+  ))
 
   return (
     <div className="space-y-3">
@@ -158,7 +170,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
       <Panel className="space-y-5">
         <SectionHeading title="Damage potential" />
         <PotentialChart running={total} start={props.start} />
-        <HowItWorks inactive={inactive} />
+        <HowItWorks inactiveDays={inactiveDays} />
       </Panel>
 
       <TableFrame>
@@ -168,9 +180,9 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
               <TableHead className="w-8">
                 <Checkbox
                   aria-label="Count all members"
-                  checked={countedMembers === rows.length}
-                  indeterminate={countedMembers > 0 && countedMembers < rows.length}
-                  onCheckedChange={all => setOut(all ? [] : rows.map(row => row.user.id))}
+                  checked={countedMembers === active.length}
+                  indeterminate={countedMembers > 0 && countedMembers < active.length}
+                  onCheckedChange={all => setOut(all ? [] : active.map(row => row.user.id))}
                 />
               </TableHead>
               <TableHead className="w-40">Member</TableHead>
@@ -184,22 +196,26 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
           <TableBody>
             <TableRow className="bg-muted/40 font-medium">
               <TableCell colSpan={5}>
-                {countedMembers === rows.length
-                  ? `All ${rows.length} members`
-                  : `${countedMembers} of ${rows.length} members`}
+                {countedMembers === active.length
+                  ? `All ${active.length} active members`
+                  : `${countedMembers} of ${active.length} active members`}
               </TableCell>
               <DamageCells running={total} />
             </TableRow>
-            {sorted.map(({ user, fighter, bars, running, counted }) => (
+            {sorted.map(({ user, fighter, bars, running, active, counted }) => (
               <TableRow key={user.id} className={cn(!counted && 'opacity-50')}>
                 <TableCell>
-                  <Checkbox
-                    aria-label={`Count ${user.username}`}
-                    checked={counted}
-                    onCheckedChange={count => setOut(
-                      count ? scenario.out.filter(id => id !== user.id) : [...scenario.out, user.id],
-                    )}
-                  />
+                  {active
+                    ? (
+                        <Checkbox
+                          aria-label={`Count ${user.username}`}
+                          checked={counted}
+                          onCheckedChange={count => setOut(
+                            count ? scenario.out.filter(id => id !== user.id) : [...scenario.out, user.id],
+                          )}
+                        />
+                      )
+                    : <InactiveCheckbox user={user} />}
                 </TableCell>
                 <TableCell>
                   <UserNameCell
@@ -227,7 +243,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 /**
  * The model in one line under the chart, with the details behind an info icon.
  */
-function HowItWorks({ inactive }: { inactive: Inactive }) {
+function HowItWorks({ inactiveDays }: { inactiveDays: number }) {
   return (
     <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
       An upper bound: every member hits with all they have, then with their regen as it comes in.
@@ -235,11 +251,7 @@ function HowItWorks({ inactive }: { inactive: Inactive }) {
         <p className="mb-2 font-medium">How it's worked out</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           <dt className="text-muted-foreground">Members</dt>
-          <dd>
-            {`Seen in the last ${inactive.days} days`}
-            {inactive.members > 0 && ` (${plural(inactive.members, 'member')} left out)`}
-            , unless you untick them in the table
-          </dd>
+          <dd>{`Those seen in the last ${inactiveDays} days, unless you untick them in the table`}</dd>
           <dt className="text-muted-foreground">Start</dt>
           <dd>Health and hunger at their last refresh plus the regen since, or all full</dd>
           <dt className="text-muted-foreground">Refills</dt>
@@ -251,6 +263,22 @@ function HowItWorks({ inactive }: { inactive: Inactive }) {
         </dl>
       </InfoPopover>
     </div>
+  )
+}
+
+/**
+ * A member the game counts as inactive: a box that can't be ticked, with why.
+ */
+function InactiveCheckbox({ user }: { user: MemberUser }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" />}>
+        <Checkbox aria-label={`${user.username} is inactive`} checked={false} disabled />
+      </TooltipTrigger>
+      <TooltipContent>
+        {`Inactive (last seen ${formatRelativeTime(user.lastConnectionAt)}), so not counted`}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -357,7 +385,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           tickFormatter={(hours: number) => (hours ? `${hours}h` : 'Now')}
         />
         <YAxis hide domain={[0, running.at(-1) || 1]} />
-        <Tooltip
+        <RechartsTooltip
           cursor={{ stroke: 'var(--muted-foreground)' }}
           isAnimationActive={false}
           content={({ active, payload }) => {
