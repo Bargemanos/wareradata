@@ -33,7 +33,3 @@ export function gain(value: number): string {
 export function sum(rows: AdviseRow[], key: 'gainPerDay' | 'energy'): number {
   return rows.reduce((s, r) => s + r[key], 0)
 }
-
-export function things(n: number): string {
-  return `${n} small ${n === 1 ? 'thing' : 'things'}`
-}

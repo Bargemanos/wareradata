@@ -6,6 +6,7 @@ import type { PortfolioTotals } from '@/lib/factories/profit'
 import { useState } from 'react'
 
 import { Panel } from '@/components/panel'
+import { plural } from '@/lib/format'
 import { FactoryIncome } from './factory-income'
 import { FactoryRoster } from './factory-roster'
 import { FactoryValueMap } from './factory-value-map'
@@ -43,7 +44,7 @@ export function FactoryOverview({ rows, totals }: { rows: FactoryLedgerRow[], to
                 ? `${totals.activeCount}/${totals.count} active`
                 : plural(totals.count, 'factory', 'factories')}
             {' · '}
-            {plural(employeeCount, 'employee', 'employees')}
+            {plural(employeeCount, 'employee')}
           </span>
         </div>
         <div className="max-w-2xl px-4 pt-3 pb-4 sm:px-5">
@@ -63,8 +64,4 @@ export function FactoryOverview({ rows, totals }: { rows: FactoryLedgerRow[], to
       {employeeCount > 0 && <FactoryValueMap rows={rows} />}
     </>
   )
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`
 }

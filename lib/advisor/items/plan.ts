@@ -2,15 +2,12 @@ import type { Plan, World } from '../sim/world'
 import type { AdvisorCompany, AdvisorInput, TodoItem } from '../types'
 
 import { humanizeItem } from '@/components/factories/format'
+import { plural } from '@/lib/format'
 import { rarityLabel } from '@/lib/gear/rarity'
 import { RULES } from '../model'
 import { companyRef, firstName, fmt, MIN_GAIN_PER_DAY, signedFmt } from '../shared'
 import { clone, companyOf, searchPlan } from '../sim/search'
 import { companyDaily } from '../sim/world'
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
-}
 
 function toolLabel(code: string): string {
   const m = /^([a-z]+)(\d)$/i.exec(code)

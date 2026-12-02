@@ -8,7 +8,7 @@ import type { UserRow } from '@/lib/rows'
 
 import { Stem, StemTrack } from '@/components/detail/stem'
 import { Panel } from '@/components/panel'
-import { formatNumber, formatRank, ofFirst, topPercent } from '@/lib/format'
+import { formatNumber, formatRank, ofFirst, plural, topPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { HighlightedPlayerName, MemberTicks } from './member-ticks'
 import { memberRanks } from './members'
@@ -135,7 +135,7 @@ export function RankMap({ name, groups, total, unit, peers, members }: Props) {
             )}
             {memberSet && memberSet.rows.length > 0 && (
               <span className={cn('inline-flex items-center gap-1.5', hide('members'))}>
-                {formatNumber(memberSet.rows.length)} {memberSet.noun}{memberSet.rows.length === 1 ? '' : 's'},
+                {plural(memberSet.rows.length, memberSet.noun)},
                 {' '}
                 among {formatNumber(memberSet.players)} players
                 <HighlightedPlayerName members={memberSet.rows} />

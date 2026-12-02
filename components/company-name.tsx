@@ -4,16 +4,15 @@ import type { CompanyRef, TitlePart } from '@/lib/advisor/types'
 
 import { humanizeItem } from '@/components/factories/format'
 import { ItemIcon } from '@/components/item-icon'
-
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+
+import { plural } from '@/lib/format'
 
 /**
  * A player-typed company name: coloured so even "6" reads as a name, cut short
  * when long, with the full name in a card. A popover so a tap opens it too.
  */
 export function CompanyName({ company }: { company: CompanyRef }) {
-  const workers = company.workers === 1 ? 'worker' : 'workers'
-
   // The icon sits outside the trigger so its own item card doesn't open on top.
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1 align-bottom">
@@ -32,7 +31,7 @@ export function CompanyName({ company }: { company: CompanyRef }) {
             {company.name}
           </span>
           <span className="text-muted-foreground">
-            {`Makes ${humanizeItem(company.itemCode)} · ${company.workers} ${workers}`}
+            {`Makes ${humanizeItem(company.itemCode)} · ${plural(company.workers, 'worker')}`}
           </span>
         </PopoverContent>
       </Popover>
