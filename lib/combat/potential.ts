@@ -1,6 +1,6 @@
 import type { GameConfig, User } from '@/lib/warera/api'
 
-import { HOUR_MS } from '@/lib/format'
+import { HOUR_MS, parseIso } from '@/lib/format'
 import { deriveGearLookup } from '@/lib/gear/score'
 
 /**
@@ -45,7 +45,7 @@ interface ConfigItem {
 
 export function deriveFightRules(config: GameConfig): FightRules {
   const items = Object.entries((config.items ?? {}) as unknown as Record<string, ConfigItem>)
-  const pill = items.find(([, i]) => i.flatStats?.buffDurationHours)?.[1].flatStats
+  const pill = items.find(([, item]) => item.flatStats?.buffDurationHours)?.[1].flatStats
 
   return {
     healthPerHit: config.battle?.healthCost ?? 10,
@@ -54,9 +54,11 @@ export function deriveFightRules(config: GameConfig): FightRules {
       buffHours: pill?.buffDurationHours ?? 0,
       debuffHours: pill?.debuffDurationHours ?? 0,
     },
-    foods: Object.fromEntries(items
-      .filter(([, i]) => i.flatStats?.healthRegenPercent)
-      .map(([code, i]) => [code, i.flatStats!.healthRegenPercent! / 100])),
+    foods: Object.fromEntries(items.flatMap(([code, item]) => {
+      const healPercent = item.flatStats?.healthRegenPercent
+
+      return healPercent ? [[code, healPercent / 100]] : []
+    })),
     ammo: deriveGearLookup(config).ammoBonusByCode,
   }
 }
@@ -93,42 +95,42 @@ export interface Fighter {
   /**
    * When the bars were read, so the forecast can add the regen since.
    */
-  capturedAt: number
+  readAt: number
 }
 
-export function fighterFromUser(u: User, capturedAt: number): Fighter | null {
-  const s = u.skills
-  if (!s) {
+export function fighterFromUser(user: User, fallbackReadAt: number): Fighter | null {
+  const skills = user.skills
+  if (!skills) {
     return null
   }
 
-  const fraction = (pct: number | undefined) => Math.min(100, pct ?? 0) / 100
-  const a = s.attack
+  const fraction = (percent: number | undefined) => Math.min(100, percent ?? 0) / 100
+  const { attack, health, hunger } = skills
 
   return {
-    attack: (a.value + (a.weapon ?? 0) + (a.overflow ?? 0)) * (1 + a.militaryRankPercent / 100),
-    ammoPercent: a.ammoPercent,
-    precision: fraction(s.precision.total),
-    critChance: fraction(s.criticalChance.total),
-    critDamage: s.criticalDamages.total / 100,
-    armor: fraction(s.armor.totalAfterSoftCap),
-    dodge: fraction(s.dodge.totalAfterSoftCap),
-    health: s.health.currentBarValue,
-    healthMax: s.health.total,
-    healthRegen: s.health.hourlyBarRegen,
-    hunger: s.hunger.currentBarValue,
-    hungerMax: s.hunger.total,
-    hungerRegen: s.hunger.hourlyBarRegen,
-    buffEndsAt: u.buffs?.buffEndAt ? Date.parse(u.buffs.buffEndAt) : null,
-    debuffEndsAt: u.buffs?.debuffEndAt ? Date.parse(u.buffs.debuffEndAt) : null,
-    capturedAt: Date.parse(u.lastRefreshedAt ?? '') || capturedAt,
+    attack: (attack.value + (attack.weapon ?? 0) + (attack.overflow ?? 0)) * (1 + attack.militaryRankPercent / 100),
+    ammoPercent: attack.ammoPercent,
+    precision: fraction(skills.precision.total),
+    critChance: fraction(skills.criticalChance.total),
+    critDamage: skills.criticalDamages.total / 100,
+    armor: fraction(skills.armor.totalAfterSoftCap),
+    dodge: fraction(skills.dodge.totalAfterSoftCap),
+    health: health.currentBarValue,
+    healthMax: health.total,
+    healthRegen: health.hourlyBarRegen,
+    hunger: hunger.currentBarValue,
+    hungerMax: hunger.total,
+    hungerRegen: hunger.hourlyBarRegen,
+    buffEndsAt: parseIso(user.buffs?.buffEndAt),
+    debuffEndsAt: parseIso(user.buffs?.debuffEndAt),
+    readAt: parseIso(user.lastRefreshedAt) ?? fallbackReadAt,
   }
 }
 
 /**
- * `as-is` keeps today's pills, `max` has everyone pill whenever they can.
+ * `max` has everyone pill whenever they can, `as-is` keeps today's pills.
  */
-export const PILL_PLANS = ['as-is', 'max', 'none'] as const
+export const PILL_PLANS = ['max', 'as-is', 'none'] as const
 export type PillPlan = typeof PILL_PLANS[number]
 
 export interface Scenario {
@@ -150,84 +152,109 @@ export interface Scenario {
   full: boolean
 }
 
-type Phase = 'buff' | 'debuff' | 'none'
-
 /**
- * Average damage of one hit: misses do half and can't crit.
+ * Average damage of one hit before the pill: misses do half and can't crit.
  */
-function damagePerHit(f: Fighter, s: Scenario, rules: FightRules, phase: Phase): number {
-  const ammo = s.ammo === 'equipped' ? f.ammoPercent : rules.ammo[s.ammo] ?? 0
-  const pill = phase === 'buff' ? 1 + rules.pill.attack : phase === 'debuff' ? 1 - rules.pill.attack : 1
-  const attack = f.attack * (1 + ammo / 100) * pill * (1 + s.bonus / 100)
+function hitDamage(fighter: Fighter, scenario: Scenario, rules: FightRules): number {
+  const ammoPercent = scenario.ammo === 'equipped' ? fighter.ammoPercent : rules.ammo[scenario.ammo] ?? 0
+  const attack = fighter.attack * (1 + ammoPercent / 100) * (1 + scenario.bonus / 100)
+  const { precision, critChance, critDamage } = fighter
 
-  return attack * (f.precision * (1 + f.critChance * f.critDamage) + (1 - f.precision) * 0.5)
+  return attack * (precision * (1 + critChance * critDamage) + (1 - precision) * 0.5)
 }
 
 /**
  * Average health one hit costs: armor shrinks it, a dodge skips it.
  */
-function healthPerHit(f: Fighter, rules: FightRules): number {
-  return rules.healthPerHit * (1 - f.armor) * (1 - f.dodge)
+function hitCost(fighter: Fighter, rules: FightRules): number {
+  return rules.healthPerHit * (1 - fighter.armor) * (1 - fighter.dodge)
 }
 
-function phaseAt(f: Fighter, t: number, s: Scenario, rules: FightRules, start: number): Phase {
-  if (s.pill === 'none') {
-    return 'none'
+/**
+ * The pill's attack factor at a moment: up during its buff, down during the
+ * debuff after it.
+ */
+function pillFactor(fighter: Fighter, scenario: Scenario, rules: FightRules, start: number, at: number): number {
+  const { attack, buffHours, debuffHours } = rules.pill
+  if (scenario.pill === 'none') {
+    return 1
   }
 
-  if (f.buffEndsAt && t < f.buffEndsAt) {
-    return 'buff'
+  if (fighter.buffEndsAt && at < fighter.buffEndsAt) {
+    return 1 + attack
   }
 
-  const debuffEnd = f.debuffEndsAt ?? (f.buffEndsAt ? f.buffEndsAt + rules.pill.debuffHours * HOUR_MS : null)
-  if (debuffEnd && t < debuffEnd) {
-    return 'debuff'
+  const debuffEndsAt = fighter.debuffEndsAt ?? (fighter.buffEndsAt && fighter.buffEndsAt + debuffHours * HOUR_MS)
+  if (debuffEndsAt && at < debuffEndsAt) {
+    return 1 - attack
   }
 
-  if (s.pill === 'as-is') {
-    return 'none'
+  if (scenario.pill === 'as-is') {
+    return 1
   }
 
   // A new pill the moment the last debuff ends, or right away when clean.
-  const cycle = (rules.pill.buffHours + rules.pill.debuffHours) * HOUR_MS
-  const into = (t - Math.max(debuffEnd ?? start, start)) % cycle
+  const sincePill = (at - Math.max(debuffEndsAt ?? start, start)) % ((buffHours + debuffHours) * HOUR_MS)
 
-  return into < rules.pill.buffHours * HOUR_MS ? 'buff' : 'debuff'
+  return sincePill < buffHours * HOUR_MS ? 1 + attack : 1 - attack
 }
 
 export const STEP_MINUTES = 15
 
 /**
- * Running damage total at the end of each step from `start`, if the member
- * hits with every point of health they get: their stored health and hunger
- * first, then regen as it comes.
+ * The health and hunger a member starts the forecast with: their last-read
+ * bars plus the regen since, or full bars when planning ahead.
  */
-export function memberPotential(f: Fighter, s: Scenario, rules: FightRules, start: number, hours: number): number[] {
-  const stepHours = STEP_MINUTES / 60
-  const sinceCapture = Math.max(0, (start - f.capturedAt) / HOUR_MS)
-  const food = (rules.foods[s.food] ?? 0) * f.healthMax
-  const cost = healthPerHit(f, rules)
-
-  let health = s.full ? f.healthMax : Math.min(f.healthMax, f.health + f.healthRegen * sinceCapture)
-  let hunger = s.full ? f.hungerMax : Math.min(f.hungerMax, f.hunger + f.hungerRegen * sinceCapture)
-  let total = 0
-  const out: number[] = []
-  for (let i = 0; i < hours / stepHours; i++) {
-    const t = start + i * stepHours * HOUR_MS
-    total += ((health + hunger * food) / cost) * damagePerHit(f, s, rules, phaseAt(f, t, s, rules, start))
-    out.push(total)
-
-    const help = i % (HELP_EVERY_HOURS / stepHours) === 0 ? HELP_HEALTH : 0
-    health = Math.min(f.healthMax, f.healthRegen * stepHours + help)
-    hunger = Math.min(f.hungerMax, f.hungerRegen * stepHours)
+export function startingBars(fighter: Fighter, scenario: Scenario, start: number): { health: number, hunger: number } {
+  if (scenario.full) {
+    return { health: fighter.healthMax, hunger: fighter.hungerMax }
   }
 
-  return out
+  const hoursSinceRead = Math.max(0, (start - fighter.readAt) / HOUR_MS)
+
+  return {
+    health: Math.min(fighter.healthMax, fighter.health + fighter.healthRegen * hoursSinceRead),
+    hunger: Math.min(fighter.hungerMax, fighter.hunger + fighter.hungerRegen * hoursSinceRead),
+  }
 }
 
 /**
- * A running total's value after `hours`.
+ * Running damage total at `start` and after each step, if the member hits with
+ * every point of health they get: their stored health and hunger right away,
+ * then regen as it comes in.
+ */
+export function memberPotential(
+  fighter: Fighter,
+  scenario: Scenario,
+  rules: FightRules,
+  start: number,
+  hours: number,
+): number[] {
+  const stepHours = STEP_MINUTES / 60
+  const healthPerFood = (rules.foods[scenario.food] ?? 0) * fighter.healthMax
+  const damage = hitDamage(fighter, scenario, rules)
+  const cost = hitCost(fighter, rules)
+
+  let { health, hunger } = startingBars(fighter, scenario, start)
+  let total = 0
+  const running: number[] = []
+  for (let step = 0; step <= hours / stepHours; step++) {
+    // A step's regen is hit as it comes in, so around the step's middle.
+    const at = start + Math.max(0, step - 0.5) * stepHours * HOUR_MS
+    total += ((health + hunger * healthPerFood) / cost) * damage * pillFactor(fighter, scenario, rules, start, at)
+    running.push(total)
+
+    const help = step % (HELP_EVERY_HOURS / stepHours) === 0 ? HELP_HEALTH : 0
+    health = Math.min(fighter.healthMax, fighter.healthRegen * stepHours + help)
+    hunger = Math.min(fighter.hungerMax, fighter.hungerRegen * stepHours)
+  }
+
+  return running
+}
+
+/**
+ * A running total's value `hours` from its start; 0 is what can be hit now.
  */
 export function totalAfter(running: number[], hours: number): number {
-  return running[Math.min(running.length, Math.round((hours * 60) / STEP_MINUTES)) - 1] ?? 0
+  return running[Math.min(running.length - 1, Math.round((hours * 60) / STEP_MINUTES))] ?? 0
 }

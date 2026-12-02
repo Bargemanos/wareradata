@@ -166,13 +166,13 @@ async function buildSnapshot(
   // Users stream in line by line so the 84 MB raw array never sits in memory.
   const fighters = new Map<string, Fighter>()
   const userRows = await buildUserRows(
-    onUser => streamUsersForBuild((u) => {
-      const fighter = u.mu ? fighterFromUser(u, nowMs) : null
+    onUser => streamUsersForBuild((user) => {
+      const fighter = user.mu ? fighterFromUser(user, nowMs) : null
       if (fighter) {
-        fighters.set(u._id, fighter)
+        fighters.set(user._id, fighter)
       }
 
-      onUser(u)
+      onUser(user)
     }),
     lookups,
     nowMs,
@@ -221,19 +221,19 @@ async function buildSnapshot(
 function streamUsersWithOverlay(overlay: Map<string, User>): (onUser: (user: User) => void) => Promise<void> {
   return async (onUser) => {
     const consumed = new Set<string>()
-    await streamUsers((u) => {
-      const override = overlay.get(u._id)
+    await streamUsers((user) => {
+      const override = overlay.get(user._id)
       if (override) {
-        consumed.add(u._id)
+        consumed.add(user._id)
         onUser(override)
       } else {
-        onUser(u)
+        onUser(user)
       }
     })
 
-    for (const [id, u] of overlay) {
+    for (const [id, user] of overlay) {
       if (!consumed.has(id)) {
-        onUser(u)
+        onUser(user)
       }
     }
   }

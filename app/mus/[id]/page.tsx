@@ -38,12 +38,12 @@ interface PageProps {
  */
 const getMU = cache(async (id: string) => {
   const { mus, users } = await getSnapshot()
-  const mu = mus.find(m => m.id === id)
+  const mu = mus.find(candidate => candidate.id === id)
   if (!mu) {
     return null
   }
 
-  return { mu, mus, members: groupMembers(users, u => u.muId === id) }
+  return { mu, mus, members: groupMembers(users, user => user.muId === id) }
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -114,26 +114,13 @@ export default async function MUDetailPage({ params }: PageProps) {
 async function damagePotential(rows: UserRow[]) {
   const { fighters, fightRules, gameConfig } = await getSnapshot()
   const inactiveDays = gameConfig.user?.isInactiveAfterDays ?? 3
-  const active = rows.filter(u => !isOlderThan(u.lastConnectionAt, inactiveDays * DAY_MS))
-  const members = active.flatMap((u) => {
-    const fighter = fighters.get(u.id)
+  const active = rows.filter(member => !isOlderThan(member.lastConnectionAt, inactiveDays * DAY_MS))
+  const members = active.flatMap((member) => {
+    const fighter = fighters.get(member.id)
+    const { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt } = member
+    const user = { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt }
 
-    return fighter
-      ? [{
-          fighter,
-          user: {
-            id: u.id,
-            username: u.username,
-            avatarUrl: u.avatarUrl,
-            colorScheme: u.colorScheme,
-            countryCode: u.countryCode,
-            buffStatus: u.buffStatus,
-            buffEndsAt: u.buffEndsAt,
-            health: u.health,
-            hunger: u.hunger,
-          },
-        }]
-      : []
+    return fighter ? [{ fighter, user }] : []
   })
 
   return {

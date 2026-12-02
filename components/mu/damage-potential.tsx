@@ -23,13 +23,20 @@ import { StackedBar } from '@/components/stacked-bar'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { HELP_EVERY_HOURS, memberPotential, PILL_PLANS, STEP_MINUTES, totalAfter } from '@/lib/combat/potential'
-import { formatCompact, MINUTE_MS, plural } from '@/lib/format'
+import {
+  HELP_EVERY_HOURS,
+  memberPotential,
+  PILL_PLANS,
+  startingBars,
+  STEP_MINUTES,
+  totalAfter,
+} from '@/lib/combat/potential'
+import { formatCompact, formatDuration, MINUTE_MS, percentOf, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type MemberUser = Pick<
   UserRow,
-  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt' | 'health' | 'hunger'
+  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt'
 >
 
 interface PotentialMember {
@@ -63,37 +70,51 @@ const HOURS = HORIZONS.at(-1)!
  */
 const MAX_BONUS = 135
 
-const PILL_LABEL: Record<PillPlan, string> = { 'as-is': 'As they are', 'max': 'Pill when ready', 'none': 'No pills' }
+/**
+ * A typical battle's bonus, so a bare link starts from realistic numbers.
+ */
+const DEFAULT_BONUS = 50
+
+const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'No new pills', 'none': 'No pills' }
 
 /**
- * The scenario lives in the URL so a link shares it.
+ * The food that heals most, what serious fighters eat.
  */
-function useScenario(rules: FightRules): Scenario {
-  const [q] = useScenarioState()
-
-  return {
-    bonus: q.bonus,
-    food: q.food in rules.foods ? q.food : Object.keys(rules.foods)[0],
-    ammo: q.ammo in rules.ammo ? q.ammo : 'equipped',
-    pill: q.pill,
-    full: q.full,
-  }
+function bestFood(rules: FightRules): string {
+  return Object.keys(rules.foods).toSorted((left, right) => rules.foods[right] - rules.foods[left])[0] ?? ''
 }
 
-function useScenarioState() {
-  return useQueryStates({
-    bonus: parseAsInteger.withDefault(0),
+/**
+ * The scenario lives in the URL so a link shares it; unknown food or ammo
+ * codes fall back to the defaults.
+ */
+function useScenario(rules: FightRules) {
+  const [query, setScenario] = useQueryStates({
+    bonus: parseAsInteger.withDefault(DEFAULT_BONUS),
     food: parseAsString.withDefault(''),
     ammo: parseAsString.withDefault('equipped'),
-    pill: parseAsStringLiteral(PILL_PLANS).withDefault('as-is'),
+    pill: parseAsStringLiteral(PILL_PLANS).withDefault('max'),
     full: parseAsBoolean.withDefault(false),
-  }, { history: 'replace', scroll: false })
+  })
+
+  const scenario: Scenario = {
+    ...query,
+    food: query.food in rules.foods ? query.food : bestFood(rules),
+    ammo: query.ammo in rules.ammo ? query.ammo : 'equipped',
+  }
+
+  return [scenario, setScenario] as const
 }
 
 function usePotential({ members, rules, start }: Props) {
-  const scenario = useScenario(rules)
-  const rows = members.map(m => ({ ...m, running: memberPotential(m.fighter, scenario, rules, start, HOURS) }))
-  const total = rows[0]?.running.map((_, i) => rows.reduce((sum, r) => sum + r.running[i], 0)) ?? []
+  const [scenario] = useScenario(rules)
+  const rows = members.map(member => ({
+    ...member,
+    bars: startingBars(member.fighter, scenario, start),
+    running: memberPotential(member.fighter, scenario, rules, start, HOURS),
+  }))
+
+  const total = rows[0]?.running.map((_, step) => rows.reduce((sum, row) => sum + row.running[step], 0)) ?? []
 
   return { scenario, rows, total }
 }
@@ -112,7 +133,7 @@ export function DamagePotential(props: Props & { inactive: Inactive }) {
 
 function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inactive }) {
   const { rows, total } = usePotential(props)
-  const sorted = [...rows].sort((a, b) => (b.running.at(-1) ?? 0) - (a.running.at(-1) ?? 0))
+  const sorted = rows.toSorted((left, right) => (right.running.at(-1) ?? 0) - (left.running.at(-1) ?? 0))
 
   return (
     <div className="space-y-3">
@@ -121,8 +142,8 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
       <Panel className="space-y-5">
         <SectionHeading title="Damage potential" />
         <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
-          {HORIZONS.map(h => (
-            <Kpi key={h} label={`Next ${h}h`} value={<CompactNumber value={totalAfter(total, h)} />} />
+          {HORIZONS.map(hours => (
+            <Kpi key={hours} label={`Next ${hours}h`} value={<CompactNumber value={totalAfter(total, hours)} />} />
           ))}
         </div>
         <PotentialChart running={total} start={props.start} />
@@ -137,7 +158,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
               <TableHead className="w-24">Health</TableHead>
               <TableHead className="w-24">Hunger</TableHead>
               <TableHead className="text-right">Now</TableHead>
-              {HORIZONS.map(h => <TableHead key={h} className="text-right">{`+${h}h`}</TableHead>)}
+              {HORIZONS.map(hours => <TableHead key={hours} className="text-right">{`+${hours}h`}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -145,7 +166,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
               <TableCell colSpan={4}>{`All ${rows.length} members`}</TableCell>
               <DamageCells running={total} />
             </TableRow>
-            {sorted.map(({ user, running }) => (
+            {sorted.map(({ user, fighter, bars, running }) => (
               <TableRow key={user.id}>
                 <TableCell>
                   <UserNameCell
@@ -157,8 +178,8 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
                   />
                 </TableCell>
                 <TableCell><BuffBadge status={user.buffStatus} endsAt={user.buffEndsAt} /></TableCell>
-                <TableCell><PercentBar value={user.health} width={36} /></TableCell>
-                <TableCell><PercentBar value={user.hunger} width={36} /></TableCell>
+                <TableCell><PercentBar value={percentOf(bars.health, fighter.healthMax)} width={36} /></TableCell>
+                <TableCell><PercentBar value={percentOf(bars.hunger, fighter.hungerMax)} width={36} /></TableCell>
                 <DamageCells running={running} />
               </TableRow>
             ))}
@@ -167,8 +188,9 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
       </TableFrame>
 
       <p className="text-muted-foreground text-xs">
-        {'An upper bound: every member hits with all the health they get, eats a food per hunger point and asks the MU '
-          + `for help every ${HELP_EVERY_HOURS}h, starting from their last refresh plus regen.`}
+        {'An upper bound: every member hits with all the health and hunger shown right away, then with their regen, '
+          + `eating a food per hunger point and asking the MU for help every ${HELP_EVERY_HOURS}h. The bars are their `
+          + 'last refresh plus the regen since, unless all are set to full.'}
         {inactive.members > 0 && ` ${plural(inactive.members, 'member')} not seen in ${inactive.days} days left out.`}
       </p>
     </div>
@@ -176,23 +198,24 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 }
 
 function DamageCells({ running }: { running: number[] }) {
-  return [0, ...HORIZONS].map(h => (
-    <TableCell key={h} className="text-right tabular-nums">
-      <CompactNumber value={h ? totalAfter(running, h) : running[0]} />
+  return [0, ...HORIZONS].map(hours => (
+    <TableCell key={hours} className="text-right tabular-nums">
+      <CompactNumber value={totalAfter(running, hours)} />
     </TableCell>
   ))
 }
 
 function ScenarioControls({ rules }: { rules: FightRules }) {
-  const [q, setQ] = useScenarioState()
-  const scenario = useScenario(rules)
+  const [scenario, setScenario] = useScenario(rules)
   const foods = Object.fromEntries(Object.entries(rules.foods).map(([code, share]) => (
     [code, `${humanizeCode(code)} (${Math.round(share * 100)}%)`]
   )))
 
   const ammo = {
     equipped: 'As equipped',
-    ...Object.fromEntries(Object.keys(rules.ammo).map(code => [code, humanizeCode(code)])),
+    ...Object.fromEntries(Object.entries(rules.ammo).map(([code, bonus]) => (
+      [code, `${humanizeCode(code)} (+${bonus}%)`]
+    ))),
   }
 
   return (
@@ -204,30 +227,20 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
           inputMode="numeric"
           min={0}
           max={MAX_BONUS}
-          value={q.bonus || ''}
+          value={scenario.bonus || ''}
           placeholder="0"
-          onChange={e => setQ({ bonus: Math.min(MAX_BONUS, Math.max(0, Number(e.target.value))) || null })}
+          onChange={event => setScenario({ bonus: Math.min(MAX_BONUS, Math.max(0, Number(event.target.value))) })}
           className="w-24 tabular-nums"
         />
       </label>
-      <Choice label="Food" value={scenario.food} options={foods} onChange={food => setQ({ food })} />
-      <Choice
-        label="Ammo"
-        value={scenario.ammo}
-        options={ammo}
-        onChange={v => setQ({ ammo: v === 'equipped' ? null : v })}
-      />
-      <Choice
-        label="Pills"
-        value={scenario.pill}
-        options={PILL_LABEL}
-        onChange={pill => setQ({ pill: pill === 'as-is' ? null : pill })}
-      />
+      <Choice label="Food" value={scenario.food} options={foods} onChange={food => setScenario({ food })} />
+      <Choice label="Ammo" value={scenario.ammo} options={ammo} onChange={ammo => setScenario({ ammo })} />
+      <Choice label="Pills" value={scenario.pill} options={PILL_LABEL} onChange={pill => setScenario({ pill })} />
       <Choice
         label="Health & hunger"
-        value={scenario.full ? 'full' : 'now'}
-        options={{ now: 'As they are', full: 'All full' }}
-        onChange={v => setQ({ full: v === 'full' || null })}
+        value={scenario.full ? 'full' : 'current'}
+        options={{ current: 'Current', full: 'All full' }}
+        onChange={bars => setScenario({ full: bars === 'full' })}
       />
     </Panel>
   )
@@ -242,12 +255,14 @@ function Choice<T extends string>({ label, value, options, onChange }: {
   return (
     <label className="flex flex-col gap-1 text-xs">
       <span className="text-muted-foreground">{label}</span>
-      <Select value={value} onValueChange={v => v && onChange(v)}>
+      <Select value={value} onValueChange={picked => picked && onChange(picked)}>
         <SelectTrigger className="min-w-32">
-          <SelectValue>{(v: T) => options[v]}</SelectValue>
+          <SelectValue>{(picked: T) => options[picked]}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {(Object.keys(options) as T[]).map(k => <SelectItem key={k} value={k}>{options[k]}</SelectItem>)}
+          {(Object.keys(options) as T[]).map(option => (
+            <SelectItem key={option} value={option}>{options[option]}</SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </label>
@@ -264,37 +279,46 @@ function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
+const CHART_WIDTH = 720
+const CHART_HEIGHT = 200
+const STEPS_PER_HOUR = 60 / STEP_MINUTES
+const STEP_MS = STEP_MINUTES * MINUTE_MS
+
 /**
  * The running total as a line with hour marks, and a crosshair tooltip.
  */
 function PotentialChart({ running, start }: { running: number[], start: number }) {
   const [hover, setHover] = useState<number | null>(null)
-  const W = 720
-  const H = 200
-  const n = running.length
-  const max = (running.at(-1) ?? 0) * 1.05 || 1
-  const x = (i: number) => ((i + 1) / n) * W
-  const y = (v: number) => (1 - v / max) * H
-  const stepsPerHour = 60 / STEP_MINUTES
-  const pct = (h: number) => `${(h / HOURS) * 100}%`
+  const lastStep = running.length - 1
+  const final = running.at(-1) || 1
+  const xAt = (step: number) => (step / lastStep) * CHART_WIDTH
+  const yAt = (total: number) => (1 - total / (final * 1.05)) * CHART_HEIGHT
 
   return (
     <div className="relative pb-5">
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         preserveAspectRatio="none"
         className="h-48 w-full overflow-visible"
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * n) - 1)))
+        onPointerMove={(event) => {
+          const box = event.currentTarget.getBoundingClientRect()
+          const step = Math.round(((event.clientX - box.left) / box.width) * lastStep)
+          setHover(Math.max(0, Math.min(lastStep, step)))
         }}
         onPointerLeave={() => setHover(null)}
       >
-        {[0.25, 0.5, 0.75, 1].map(t => (
-          <GridLine key={t} x1={0} x2={W} y1={y(max * t / 1.05)} y2={y(max * t / 1.05)} />
+        {[0.25, 0.5, 0.75, 1].map(share => (
+          <GridLine key={share} x1={0} x2={CHART_WIDTH} y1={yAt(final * share)} y2={yAt(final * share)} />
         ))}
-        {HORIZONS.map(h => (
-          <GridLine key={h} x1={x(h * stepsPerHour - 1)} x2={x(h * stepsPerHour - 1)} y1={0} y2={H} dashed />
+        {HORIZONS.map(hours => (
+          <GridLine
+            key={hours}
+            x1={xAt(hours * STEPS_PER_HOUR)}
+            x2={xAt(hours * STEPS_PER_HOUR)}
+            y1={0}
+            y2={CHART_HEIGHT}
+            dashed
+          />
         ))}
         <polyline
           fill="none"
@@ -302,21 +326,23 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           strokeWidth={2}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
-          points={[`0,${H}`, ...running.map((v, i) => `${x(i)},${y(v)}`)].join(' ')}
+          points={[`0,${CHART_HEIGHT}`, ...running.map((total, step) => `${xAt(step)},${yAt(total)}`)].join(' ')}
         />
-        {hover != null && <GridLine x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke="var(--muted-foreground)" />}
+        {hover != null && (
+          <GridLine x1={xAt(hover)} x2={xAt(hover)} y1={0} y2={CHART_HEIGHT} stroke="var(--muted-foreground)" />
+        )}
       </svg>
-      {HORIZONS.map(h => (
+      {HORIZONS.map(hours => (
         <span
-          key={h}
+          key={hours}
           // The first marks crowd each other on phones.
           className={cn(
             'text-muted-foreground absolute bottom-0 -translate-x-1/2 text-[11px] tabular-nums last:-translate-x-full',
-            h < 4 && 'max-sm:hidden',
+            hours < 4 && 'max-sm:hidden',
           )}
-          style={{ left: pct(h) }}
+          style={{ left: `${(hours / HOURS) * 100}%` }}
         >
-          {`${h}h`}
+          {`${hours}h`}
         </span>
       ))}
       {hover != null && (
@@ -325,10 +351,10 @@ function PotentialChart({ running, start }: { running: number[], start: number }
             'bg-popover text-popover-foreground pointer-events-none absolute top-0',
             'rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm',
           )}
-          style={{ left: `min(calc(${((hover + 1) / n) * 100}% + 8px), calc(100% - 8rem))` }}
+          style={{ left: `min(calc(${(hover / lastStep) * 100}% + 8px), calc(100% - 8rem))` }}
         >
           <div className="text-muted-foreground">
-            {`${clock(start + (hover + 1) * STEP_MINUTES * MINUTE_MS)} · +${((hover + 1) / stepsPerHour).toFixed(1)}h`}
+            {`${clock(start + hover * STEP_MS)} · ${hover ? `+${formatDuration(hover * STEP_MS)}` : 'Now'}`}
           </div>
           <div className="tabular-nums">{formatCompact(running[hover])}</div>
         </div>
@@ -352,7 +378,7 @@ export function DamagePotentialSection(props: Props) {
 
 function DamagePotentialSectionInner(props: Props) {
   const { scenario, total } = usePotential(props)
-  const most = total.at(-1) ?? 0
+  const final = total.at(-1) ?? 0
 
   return (
     <SidebarSection>
@@ -365,15 +391,15 @@ function DamagePotentialSectionInner(props: Props) {
         )}
       />
       <dl className="space-y-1.5 text-sm">
-        {SIDEBAR_HORIZONS.map(h => (
-          <div key={h} className="flex items-center gap-3">
-            <dt className="text-muted-foreground w-16 shrink-0 whitespace-nowrap">{`Next ${h}h`}</dt>
+        {SIDEBAR_HORIZONS.map(hours => (
+          <div key={hours} className="flex items-center gap-3">
+            <dt className="text-muted-foreground w-16 shrink-0 whitespace-nowrap">{`Next ${hours}h`}</dt>
             <StackedBar
               className="bg-muted h-1.5 flex-1"
-              total={most}
-              segments={[{ key: 'damage', value: totalAfter(total, h), color: COLOR.red }]}
+              total={final}
+              segments={[{ key: 'damage', value: totalAfter(total, hours), color: COLOR.red }]}
             />
-            <dd className="w-14 text-right tabular-nums"><CompactNumber value={totalAfter(total, h)} /></dd>
+            <dd className="w-14 text-right tabular-nums"><CompactNumber value={totalAfter(total, hours)} /></dd>
           </div>
         ))}
       </dl>

@@ -6,7 +6,7 @@ import { describe, expect } from 'vitest'
 
 import { HOUR_MS } from '@/lib/format'
 
-import { deriveFightRules, memberPotential, totalAfter } from './potential'
+import { deriveFightRules, memberPotential, startingBars, totalAfter } from './potential'
 
 const START = Date.UTC(2026, 11, 2, 20)
 
@@ -50,24 +50,24 @@ const REALXATION: Fighter = {
   hungerRegen: 0.7,
   buffEndsAt: START + 8 * HOUR_MS,
   debuffEndsAt: null,
-  capturedAt: START,
+  readAt: START,
 }
 
 const SCENARIO: Scenario = { bonus: 70, food: 'cookedFish', ammo: 'equipped', pill: 'as-is', full: false }
 
-function run(f: Fighter, s: Partial<Scenario> = {}): number[] {
-  return memberPotential(f, { ...SCENARIO, ...s }, RULES, START, 24)
+function run(fighter: Fighter, scenario: Partial<Scenario> = {}): number[] {
+  return memberPotential(fighter, { ...SCENARIO, ...scenario }, RULES, START, 24)
 }
 
-function day(f: Fighter, s: Partial<Scenario>): number {
-  return totalAfter(run(f, s), 24)
+function day(fighter: Fighter, scenario: Partial<Scenario>): number {
+  return totalAfter(run(fighter, scenario), 24)
 }
 
 /**
  * Damage dealt in each 15-minute step.
  */
 function perStep(running: number[]): number[] {
-  return running.map((total, i) => total - (running[i - 1] ?? 0))
+  return running.map((total, step) => total - (running[step - 1] ?? 0))
 }
 
 describe('deriveFightRules', () => {
@@ -83,8 +83,19 @@ describe('deriveFightRules', () => {
 
 describe('memberPotential', () => {
   it('matches realxation\'s hand calculation of 1.52M during a pill', () => {
-    // He also spends the regen of the last 15 minutes, which the steps leave for later.
-    expect(totalAfter(run(REALXATION), 8) / 1.52e6).toBeCloseTo(1, 1)
+    // 10h of stored bars plus 8h of regen and one MU help, eating fish.
+    const health = 140 * 1.8 + 7 * 1.8 * 0.2 * 140 + 10
+    const hits = health / (10 * (1 - 0.67)) / (1 - 0.53)
+    const perHit = (275 + 120) * 1.1 * 1.6 * 1.27 * 1.7 * (1 + 0.57 * 2.74)
+
+    expect(totalAfter(run(REALXATION), 8)).toBeCloseTo(hits * perHit, 0)
+  })
+
+  it('hits the stored bars right away', () => {
+    const hits = (140 + 7 * 0.2 * 140) / (10 * (1 - 0.67) * (1 - 0.53))
+    const perHit = (275 + 120) * 1.1 * 1.6 * 1.27 * 1.7 * (1 + 0.57 * 2.74)
+
+    expect(totalAfter(run(REALXATION), 0)).toBeCloseTo(hits * perHit, 0)
   })
 
   it('drops to the debuff\'s strength when the buff runs out', () => {
@@ -107,11 +118,16 @@ describe('memberPotential', () => {
     expect(run(REALXATION, { pill: 'none' })).toEqual(run({ ...REALXATION, buffEndsAt: null }))
   })
 
-  it('adds the regen since the bars were read', () => {
-    const empty = { ...REALXATION, health: 0, hunger: 0, capturedAt: START - 2 * HOUR_MS }
-    const regenerated = { ...empty, health: 28, hunger: 1.4, capturedAt: START }
+  it('starts from the bars as read plus the regen since', () => {
+    const readEmpty2hAgo = { ...REALXATION, health: 0, hunger: 0, readAt: START - 2 * HOUR_MS }
 
-    expect(run(empty)[0]).toBeCloseTo(run(regenerated)[0])
+    expect(startingBars(readEmpty2hAgo, SCENARIO, START)).toEqual({ health: 28, hunger: 1.4 })
+  })
+
+  it('starts from full bars when planning ahead', () => {
+    const empty = { ...REALXATION, health: 0, hunger: 0 }
+
+    expect(startingBars(empty, { ...SCENARIO, full: true }, START)).toEqual({ health: 140, hunger: 7 })
   })
 })
 
@@ -134,23 +150,15 @@ const fighterArb = fc.record({
   hungerFill: fc.double({ min: 0, max: 1, noNaN: true }),
   buffEndsInHours: fc.option(fc.double({ min: -24, max: 8, noNaN: true })),
   readHoursAgo: fc.double({ min: 0, max: 12, noNaN: true }),
-}).map((r): Fighter => ({
-  attack: r.attack,
-  ammoPercent: r.ammoPercent,
-  precision: r.precision,
-  critChance: r.critChance,
-  critDamage: r.critDamage,
-  armor: r.armor,
-  dodge: r.dodge,
-  health: r.healthMax * r.healthFill,
-  healthMax: r.healthMax,
-  healthRegen: r.healthMax / 10,
-  hunger: r.hungerMax * r.hungerFill,
-  hungerMax: r.hungerMax,
-  hungerRegen: r.hungerMax / 10,
-  buffEndsAt: r.buffEndsInHours == null ? null : START + r.buffEndsInHours * HOUR_MS,
+}).map(({ healthFill, hungerFill, buffEndsInHours, readHoursAgo, ...stats }): Fighter => ({
+  ...stats,
+  health: stats.healthMax * healthFill,
+  healthRegen: stats.healthMax / 10,
+  hunger: stats.hungerMax * hungerFill,
+  hungerRegen: stats.hungerMax / 10,
+  buffEndsAt: buffEndsInHours == null ? null : START + buffEndsInHours * HOUR_MS,
   debuffEndsAt: null,
-  capturedAt: START - r.readHoursAgo * HOUR_MS,
+  readAt: START - readHoursAgo * HOUR_MS,
 }))
 
 const scenarioArb = fc.record({
@@ -162,27 +170,28 @@ const scenarioArb = fc.record({
 }) satisfies fc.Arbitrary<Scenario>
 
 describe('memberPotential for any fighter', () => {
-  it.prop([fighterArb, scenarioArb])('is finite and never goes down', (f, s) => {
-    for (const step of perStep(run(f, s))) {
+  it.prop([fighterArb, scenarioArb])('is finite and never goes down', (fighter, scenario) => {
+    for (const step of perStep(run(fighter, scenario))) {
       expect(Number.isFinite(step)).toBe(true)
       expect(step).toBeGreaterThanOrEqual(0)
     }
   })
 
-  it.prop([fighterArb, scenarioArb])('never drops with more battle bonus', (f, s) => {
-    expect(day(f, { ...s, bonus: s.bonus + 1 })).toBeGreaterThanOrEqual(day(f, s))
+  it.prop([fighterArb, scenarioArb])('never drops with more battle bonus', (fighter, scenario) => {
+    expect(day(fighter, { ...scenario, bonus: scenario.bonus + 1 })).toBeGreaterThanOrEqual(day(fighter, scenario))
   })
 
-  it.prop([fighterArb, scenarioArb])('never drops with full bars', (f, s) => {
-    expect(day(f, { ...s, full: true })).toBeGreaterThanOrEqual(day(f, { ...s, full: false }))
+  it.prop([fighterArb, scenarioArb])('never drops with full bars', (fighter, scenario) => {
+    expect(day(fighter, { ...scenario, full: true })).toBeGreaterThanOrEqual(day(fighter, { ...scenario, full: false }))
   })
 
   it.prop([fighterArb, scenarioArb, fc.double({ min: 0, max: 24, noNaN: true })])(
     'never beats no pills once the buff is over',
-    (f, s, endedHoursAgo) => {
-      const pastBuff = { ...f, buffEndsAt: START - endedHoursAgo * HOUR_MS }
+    (fighter, scenario, endedHoursAgo) => {
+      const pastBuff = { ...fighter, buffEndsAt: START - endedHoursAgo * HOUR_MS }
+      const noNewPills = day(pastBuff, { ...scenario, pill: 'as-is' })
 
-      expect(day(pastBuff, { ...s, pill: 'as-is' })).toBeLessThanOrEqual(day(pastBuff, { ...s, pill: 'none' }))
+      expect(noNewPills).toBeLessThanOrEqual(day(pastBuff, { ...scenario, pill: 'none' }))
     },
   )
 })
