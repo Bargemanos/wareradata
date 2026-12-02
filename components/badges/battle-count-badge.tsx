@@ -14,9 +14,9 @@ interface Props {
   count: number
 
   /**
-   * Country id; when given the pill links to that country's active-battles tab.
+   * Country page; when given the pill links to its active-battles tab.
    */
-  countryId?: string
+  countryHref?: string
 
   /**
    * The matchups behind `count`, rendered in the hover tooltip. Omit to show a
@@ -36,11 +36,11 @@ function battleLabel(b: ActiveBattleSummary): string {
 /**
  * The "⚔ 2" pill after an entity in active battles; nothing for zero.
  *
- * With a countryId it links to that country's battles tab; with a `battles`
+ * With a countryHref it links to that country's battles tab; with a `battles`
  * list it shows the matchups on hover, embedded by the server so the client
  * doesn't fetch.
  */
-export function BattleCountBadge({ count, countryId, battles }: Props) {
+export function BattleCountBadge({ count, countryHref, battles }: Props) {
   if (count <= 0) {
     return null
   }
@@ -48,7 +48,7 @@ export function BattleCountBadge({ count, countryId, battles }: Props) {
   const summary = `In ${plural(count, 'active battle')}`
 
   // Nothing to link or hover: a plain pill with a native title.
-  if (!countryId) {
+  if (!countryHref) {
     return (
       <Badge
         className={cn(BADGE.red, 'shrink-0 gap-0.5')}
@@ -62,7 +62,7 @@ export function BattleCountBadge({ count, countryId, battles }: Props) {
 
   const pill = (
     <Link
-      href={`/countries/${countryId}?tab=battles`}
+      href={`${countryHref}?tab=battles`}
       aria-label={summary}
       className="shrink-0"
     >
@@ -89,7 +89,7 @@ export function BattleCountBadge({ count, countryId, battles }: Props) {
           {battles.map(b => (
             <li key={b.id}>
               <Link
-                href={`/battles/${b.id}`}
+                href={b.href}
                 className="flex items-center gap-2 px-3 py-1 hover:bg-neutral-50/15"
               >
                 {b.opponentCode && <Flag code={b.opponentCode} className="shrink-0" />}

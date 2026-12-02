@@ -9,6 +9,7 @@ import { PageMain } from '@/components/layout/page-main'
 import { buildAdvice } from '@/lib/advisor/build'
 import { advisorInputFromData } from '@/lib/advisor/input'
 import { getSnapshot } from '@/lib/cache/memory'
+import { idFromParam } from '@/lib/detail-href'
 
 import { getAdviceData, getItemPrices } from '@/lib/warera/api'
 
@@ -26,7 +27,7 @@ interface PageProps {
  */
 export default async function AdvisePage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const [data, { gameConfig }, prices] = await Promise.all([getAdviceData(id), getSnapshot(), getItemPrices()])
   if (!data) {
     notFound()

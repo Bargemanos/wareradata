@@ -11,6 +11,7 @@ import { SectionHeading } from '@/components/detail/section-heading'
 import { StrategicBonusSection } from '@/components/detail/strategic-bonus-section'
 import { Flag } from '@/components/flag'
 import { InternalLink } from '@/components/links'
+import { detailHref } from '@/lib/detail-href'
 import { formatDecimal, formatNumber } from '@/lib/format'
 import { formatGovType } from '@/lib/warera/gov-type'
 
@@ -48,11 +49,17 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
         <Fact label="Government">{c.govType && formatGovType(c.govType)}</Fact>
         <Fact label="Alliance">
           {c.allianceId && c.allianceName && (
-            <InternalLink href={`/alliances/${c.allianceId}`} className="truncate">{c.allianceName}</InternalLink>
+            <InternalLink href={detailHref('alliance', c.allianceId, c.allianceName)} className="truncate">
+              {c.allianceName}
+            </InternalLink>
           )}
         </Fact>
         <Fact label="Battles">
-          <BattleCountBadge count={activeBattles.count} countryId={c.id} battles={activeBattles.list} />
+          <BattleCountBadge
+            count={activeBattles.count}
+            countryHref={detailHref('country', c.id, c.name)}
+            battles={activeBattles.list}
+          />
         </Fact>
       </SidebarIdentity>
 

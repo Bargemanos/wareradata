@@ -7,6 +7,7 @@ import { COLOR, seriesColor, tint } from '@/components/colors'
 import { InternalLink } from '@/components/links'
 import { Panel } from '@/components/panel'
 import { UserHoverCard } from '@/components/user-hover-card'
+import { detailHref } from '@/lib/detail-href'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -161,7 +162,7 @@ export function GovernmentSection({ government }: Props) {
                   {seat.label}
                 </span>
                 <InternalLink
-                  href={`/users/${seat.official.id}`}
+                  href={detailHref('user', seat.official.id, seat.official.name)}
                   bold
                   title={seat.official.name}
                   className="block w-full truncate text-xs"
@@ -193,7 +194,7 @@ export function GovernmentSection({ government }: Props) {
                   ? <span className="truncate text-xs font-medium" title={bench.name}>{bench.name}</span>
                   : (
                       <InternalLink
-                        href={`/parties/${bench.id}`}
+                        href={detailHref('party', bench.id, bench.name)}
                         bold
                         title={bench.name}
                         className="min-w-0 truncate text-xs"
@@ -226,7 +227,11 @@ export function GovernmentSection({ government }: Props) {
 function GovFace({ official, size, color }: { official: GovernmentOfficial, size: number, color: string }) {
   return (
     <UserHoverCard userId={official.id}>
-      <Link href={`/users/${official.id}`} aria-label={official.name} className="inline-block rounded-full">
+      <Link
+        href={detailHref('user', official.id, official.name)}
+        aria-label={official.name}
+        className="inline-block rounded-full"
+      >
         <Avatar
           src={official.avatarUrl}
           name={official.name}

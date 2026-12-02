@@ -33,6 +33,7 @@ import {
 } from '@/components/data-table/column-groups'
 import { Flag } from '@/components/flag'
 import { InternalLink } from '@/components/links'
+import { detailHref } from '@/lib/detail-href'
 import { schemeRgb } from '@/lib/warera/color-schemes'
 
 export type { AllianceRow }
@@ -60,7 +61,10 @@ function identityCell(a: AllianceRow) {
       <div className="relative flex min-h-11 items-center gap-2.5 overflow-hidden">
         <AllianceAvatar name={a.name} avatarUrl={a.avatarUrl} scheme={a.scheme} size={26} />
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <InternalLink href={`/alliances/${a.id}`} className="font-brand truncate text-base tracking-wide">
+          <InternalLink
+            href={detailHref('alliance', a.id, a.name)}
+            className="font-brand truncate text-base tracking-wide"
+          >
             {a.name}
           </InternalLink>
           <WareraLinkIcon kind="alliance" id={a.id} />
@@ -81,7 +85,7 @@ const membersColumn: ColumnDef<AllianceRow> = {
     <span className="flex flex-wrap items-center gap-1">
       {row.original.members.map(m => (
         <CountryHoverCard key={m.countryId} countryId={m.countryId} triggerClassName="inline-flex">
-          <Link href={`/countries/${m.countryId}`} aria-label={m.name} className="inline-flex">
+          <Link href={detailHref('country', m.countryId, m.name)} aria-label={m.name} className="inline-flex">
             <Flag code={m.code} />
           </Link>
         </CountryHoverCard>

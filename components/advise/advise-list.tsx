@@ -4,6 +4,7 @@ import type { AdvisorResult } from '@/lib/advisor/types'
 import Link from 'next/link'
 
 import { Panel } from '@/components/panel'
+import { detailHref } from '@/lib/detail-href'
 import { plural } from '@/lib/format'
 import { AdviseTable } from './advise-table'
 import { AllSet, MoneyCard } from './cards'
@@ -35,7 +36,7 @@ export function AdviseList({ result, user }: Props) {
           <h1 className="font-brand text-4xl leading-none tracking-wide">Advise</h1>
           <p className="text-muted-foreground text-sm">
             {total > 0 ? `${plural(count, 'action')} for ` : 'Best next actions for '}
-            <Link href={`/users/${user.id}`} className="text-fire hover:underline">{user.name}</Link>
+            <Link href={detailHref('user', user.id, user.name)} className="text-fire hover:underline">{user.name}</Link>
             {total > 0
               ? <>, together worth <Gain value={total} perDay /> at today&apos;s market.</>
               : <>, priced at today&apos;s market.</>}

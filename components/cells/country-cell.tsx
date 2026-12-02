@@ -5,6 +5,7 @@ import { CountryHoverCard } from '@/components/country-hover-card'
 import { EmptyDash } from '@/components/empty-dash'
 import { Flag } from '@/components/flag'
 import { InternalLink } from '@/components/links'
+import { detailHref } from '@/lib/detail-href'
 
 interface Props {
   countryCode: string | null
@@ -35,6 +36,7 @@ export function CountryCell({ countryCode, countryName, countryId, activeBattles
   }
 
   const label = countryName ?? countryCode ?? ''
+  const href = countryId ? detailHref('country', countryId, countryName) : undefined
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -43,8 +45,8 @@ export function CountryCell({ countryCode, countryName, countryId, activeBattles
       <CountryHoverCard countryId={countryId} triggerClassName="block min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           <Flag code={countryCode} />
-          {countryId ? (
-            <InternalLink href={`/countries/${countryId}`} title={label} className="truncate">
+          {href ? (
+            <InternalLink href={href} title={label} className="truncate">
               {label}
             </InternalLink>
           ) : (
@@ -55,7 +57,7 @@ export function CountryCell({ countryCode, countryName, countryId, activeBattles
       {activeBattles != null && (
         <BattleCountBadge
           count={activeBattles}
-          countryId={countryId ?? undefined}
+          countryHref={href}
           battles={activeBattlesList}
         />
       )}

@@ -11,5 +11,5 @@ import { refreshMuMembers } from '@/lib/scraper'
  */
 export async function requestMuRefresh(muId: string): Promise<void> {
   await refreshMuMembers(muId)
-  revalidatePath(`/mus/${muId}`)
+  revalidatePath('/mus/[id]', 'page')
 }

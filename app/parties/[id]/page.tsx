@@ -19,6 +19,7 @@ import {
 } from '@/components/detail/rank-map/rank-row'
 import { PartySidebar } from '@/components/party/party-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
+import { detailHref, idFromParam } from '@/lib/detail-href'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
 
@@ -41,7 +42,7 @@ const getParty = cache(async (id: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getParty(id)
   if (!result) {
     return { title: 'Party not found' }
@@ -50,14 +51,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     title: result.party.name,
     description: `WarEra.io political-party stats for ${result.party.name}.`,
-    path: `/parties/${id}`,
+    path: detailHref('party', id, result.party.name),
     image: `/og/parties/${id}`,
   })
 }
 
 export default async function PartyDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getParty(id)
   if (!result) {
     notFound()

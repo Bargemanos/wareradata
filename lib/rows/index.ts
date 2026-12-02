@@ -225,6 +225,7 @@ export interface UserRow extends PointSources {
  */
 export interface ActiveBattleSummary {
   id: string
+  href: string
 
   /**
    * The other side (country flag/name), from this country's perspective.

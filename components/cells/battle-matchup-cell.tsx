@@ -6,6 +6,7 @@ import { Avatar } from '@/components/avatar'
 import { EmptyDash } from '@/components/empty-dash'
 import { Flag } from '@/components/flag'
 import { InternalLink } from '@/components/links'
+import { battleName, detailHref } from '@/lib/detail-href'
 
 interface Props {
   battleId: string
@@ -34,8 +35,10 @@ export function BattleMatchupCell({ battleId, attacker, defender }: Props) {
     return <EmptyDash />
   }
 
+  const href = detailHref('battle', battleId, battleName({ attacker, defender }))
+
   return (
-    <InternalLink href={`/battles/${battleId}`} className="flex min-w-0 items-center gap-1.5">
+    <InternalLink href={href} className="flex min-w-0 items-center gap-1.5">
       <SideContent side={attacker} />
       <ArrowRight className="text-muted-foreground size-3.5 shrink-0" />
       <SideContent side={defender} />

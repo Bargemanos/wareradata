@@ -1,9 +1,10 @@
 import { TableAvatar } from '@/components/cells/table-avatar'
 import { InternalLink } from '@/components/links'
+import { detailHref } from '@/lib/detail-href'
 
 interface Props {
   /**
-   * User id; when set the name links to /users/[id].
+   * User id; when set the name links to the user's page.
    */
   userId: string | null | undefined
   name: string | null | undefined
@@ -29,7 +30,7 @@ export function UserNameCell({ userId, name, avatarUrl, colorScheme, countryCode
     <div className="flex min-w-0 items-center gap-2">
       <TableAvatar src={avatarUrl} name={name} colorScheme={colorScheme} countryCode={countryCode} />
       {userId ? (
-        <InternalLink href={`/users/${userId}`} bold className="truncate">
+        <InternalLink href={detailHref('user', userId, name)} bold className="truncate">
           {name}
         </InternalLink>
       ) : (

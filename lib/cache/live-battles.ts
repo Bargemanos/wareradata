@@ -2,12 +2,13 @@ import type { ActiveBattleSummary, BattleRow, CountryRow } from '@/lib/rows'
 
 import { cacheLife } from 'next/cache'
 
+import { battleName, detailHref } from '@/lib/detail-href'
 import { logger } from '@/lib/log'
 import { buildBattleRows } from '@/lib/rows/build-battles'
+
 import { getActiveBattles } from '@/lib/warera/api'
 
 import { getSnapshot } from './memory'
-
 // Build-time guard: holds the WarEra API key path; server-only.
 import 'server-only'
 
@@ -56,6 +57,7 @@ export async function getActiveBattlesByCountry(): Promise<Map<string, ActiveBat
       const list = byCountry.get(side.id) ?? []
       list.push({
         id: b.id,
+        href: detailHref('battle', b.id, battleName(b)),
         opponentName: opponent.name,
         opponentCode: opponent.code,
         regionName: b.regionName,

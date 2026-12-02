@@ -10,5 +10,5 @@ import { refreshUser } from '@/lib/scraper'
  */
 export async function requestUserRefresh(userId: string): Promise<void> {
   await refreshUser(userId)
-  revalidatePath(`/users/${userId}`)
+  revalidatePath('/users/[id]', 'page')
 }
