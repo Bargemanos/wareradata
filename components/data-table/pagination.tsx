@@ -65,7 +65,7 @@ export function Pagination({
         <div className="flex items-center gap-1.5">
           <span className="sr-only sm:not-sr-only">Rows per page</span>
           <Select value={pageSize} onValueChange={size => size && onPageSizeChange(size)}>
-            <SelectTrigger size="sm" aria-label="Rows per page" className="bg-card text-foreground">
+            <SelectTrigger size="sm" aria-label="Rows per page">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="min-w-0">

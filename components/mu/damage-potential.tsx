@@ -243,7 +243,7 @@ function Choice<T extends string>({ label, value, options, onChange }: {
     <label className="flex flex-col gap-1 text-xs">
       <span className="text-muted-foreground">{label}</span>
       <Select value={value} onValueChange={v => v && onChange(v)}>
-        <SelectTrigger size="sm" className="bg-card text-foreground min-w-32">
+        <SelectTrigger className="min-w-32">
           <SelectValue>{(v: T) => options[v]}</SelectValue>
         </SelectTrigger>
         <SelectContent>
