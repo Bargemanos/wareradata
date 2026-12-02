@@ -1,17 +1,19 @@
 'use client'
 
-import type { SVGProps } from 'react'
 import type { Fighter, FightRules, PillPlan, Scenario } from '@/lib/combat/potential'
 
 import type { UserRow } from '@/lib/rows'
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useId } from 'react'
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { BuffBadge } from '@/components/badges/buff-badge'
 import { CompactNumber } from '@/components/cells/compact-number'
 import { PercentBar } from '@/components/cells/percent-bar'
 import { UserNameCell } from '@/components/cells/user-name-cell'
+import { CHART_AXIS, CHART_GRID } from '@/components/chart'
+import { ChartTooltip } from '@/components/chart-tooltip'
 import { COLOR } from '@/components/colors'
 import { TableFrame } from '@/components/data-table/table-frame'
 import { SidebarSection } from '@/components/detail/detail-sidebar'
@@ -31,8 +33,7 @@ import {
   STEP_MINUTES,
   totalAfter,
 } from '@/lib/combat/potential'
-import { formatCompact, formatDuration, MINUTE_MS, percentOf, plural } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { formatCompact, formatDuration, HOUR_MS, percentOf, plural } from '@/lib/format'
 
 type MemberUser = Pick<
   UserRow,
@@ -269,97 +270,73 @@ function Choice<T extends string>({ label, value, options, onChange }: {
   )
 }
 
-function GridLine({ dashed, stroke = 'var(--border)', ...props }: SVGProps<SVGLineElement> & { dashed?: boolean }) {
-  return (
-    <line stroke={stroke} strokeDasharray={dashed ? '2 3' : undefined} vectorEffect="non-scaling-stroke" {...props} />
-  )
-}
-
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-const CHART_WIDTH = 720
-const CHART_HEIGHT = 200
 const STEPS_PER_HOUR = 60 / STEP_MINUTES
-const STEP_MS = STEP_MINUTES * MINUTE_MS
 
 /**
- * The running total as a line with hour marks, and a crosshair tooltip.
+ * The running total as an area with hour marks, and a crosshair tooltip.
  */
 function PotentialChart({ running, start }: { running: number[], start: number }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const lastStep = running.length - 1
-  const final = running.at(-1) || 1
-  const xAt = (step: number) => (step / lastStep) * CHART_WIDTH
-  const yAt = (total: number) => (1 - total / (final * 1.05)) * CHART_HEIGHT
+  const fillId = useId()
+  const points = running.map((total, step) => ({ hours: step / STEPS_PER_HOUR, total }))
 
   return (
-    <div className="relative pb-5">
-      <svg
-        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-        preserveAspectRatio="none"
-        className="h-48 w-full overflow-visible"
-        onPointerMove={(event) => {
-          const box = event.currentTarget.getBoundingClientRect()
-          const step = Math.round(((event.clientX - box.left) / box.width) * lastStep)
-          setHover(Math.max(0, Math.min(lastStep, step)))
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        {[0.25, 0.5, 0.75, 1].map(share => (
-          <GridLine key={share} x1={0} x2={CHART_WIDTH} y1={yAt(final * share)} y2={yAt(final * share)} />
-        ))}
-        {HORIZONS.map(hours => (
-          <GridLine
-            key={hours}
-            x1={xAt(hours * STEPS_PER_HOUR)}
-            x2={xAt(hours * STEPS_PER_HOUR)}
-            y1={0}
-            y2={CHART_HEIGHT}
-            dashed
-          />
-        ))}
-        <polyline
-          fill="none"
+    <ResponsiveContainer width="100%" height={200}>
+      <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <defs>
+          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={COLOR.red} stopOpacity={0.3} />
+            <stop offset="100%" stopColor={COLOR.red} stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid {...CHART_GRID} vertical={false} />
+        {HORIZONS.map(hours => <ReferenceLine key={hours} x={hours} {...CHART_GRID} />)}
+        <XAxis
+          {...CHART_AXIS}
+          dataKey="hours"
+          type="number"
+          domain={[0, HOURS]}
+          ticks={[0, ...HORIZONS]}
+          tickFormatter={(hours: number) => (hours ? `${hours}h` : 'Now')}
+          // The first marks crowd each other on phones.
+          interval="preserveStartEnd"
+        />
+        <YAxis {...CHART_AXIS} width={44} tickFormatter={formatCompact} />
+        <Tooltip
+          cursor={{ stroke: 'var(--muted-foreground)' }}
+          isAnimationActive={false}
+          content={({ active, payload }) => {
+            const point = payload?.[0]?.payload as typeof points[number] | undefined
+            if (!active || !point) {
+              return null
+            }
+
+            const ahead = point.hours * HOUR_MS
+
+            return (
+              <ChartTooltip>
+                <div className="text-neutral-400">
+                  {`${clock(start + ahead)} · ${ahead ? `+${formatDuration(ahead)}` : 'Now'}`}
+                </div>
+                <div className="text-sm font-medium tabular-nums">{formatCompact(point.total)}</div>
+              </ChartTooltip>
+            )
+          }}
+        />
+        <Area
+          dataKey="total"
+          type="monotone"
           stroke={COLOR.red}
           strokeWidth={2}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-          points={[`0,${CHART_HEIGHT}`, ...running.map((total, step) => `${xAt(step)},${yAt(total)}`)].join(' ')}
+          fill={`url(#${fillId})`}
+          isAnimationActive={false}
+          activeDot={{ r: 4, strokeWidth: 0 }}
         />
-        {hover != null && (
-          <GridLine x1={xAt(hover)} x2={xAt(hover)} y1={0} y2={CHART_HEIGHT} stroke="var(--muted-foreground)" />
-        )}
-      </svg>
-      {HORIZONS.map(hours => (
-        <span
-          key={hours}
-          // The first marks crowd each other on phones.
-          className={cn(
-            'text-muted-foreground absolute bottom-0 -translate-x-1/2 text-[11px] tabular-nums last:-translate-x-full',
-            hours < 4 && 'max-sm:hidden',
-          )}
-          style={{ left: `${(hours / HOURS) * 100}%` }}
-        >
-          {`${hours}h`}
-        </span>
-      ))}
-      {hover != null && (
-        <div
-          className={cn(
-            'bg-popover text-popover-foreground pointer-events-none absolute top-0',
-            'rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm',
-          )}
-          style={{ left: `min(calc(${(hover / lastStep) * 100}% + 8px), calc(100% - 8rem))` }}
-        >
-          <div className="text-muted-foreground">
-            {`${clock(start + hover * STEP_MS)} · ${hover ? `+${formatDuration(hover * STEP_MS)}` : 'Now'}`}
-          </div>
-          <div className="tabular-nums">{formatCompact(running[hover])}</div>
-        </div>
-      )}
-    </div>
+      </AreaChart>
+    </ResponsiveContainer>
   )
 }
 
