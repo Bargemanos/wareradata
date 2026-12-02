@@ -16,6 +16,28 @@ export function columnId<TData extends RowData>(c: ColumnDef<TData>): string {
 }
 
 /**
+ * A column's header text, for menus and chips; its id when the header renders markup.
+ */
+export function columnLabel<TData extends RowData>(c: ColumnDef<TData>): string {
+  return typeof c.header === 'string' ? c.header : columnId(c)
+}
+
+/**
+ * Whether `text` contains the typed `query`, ignoring case, for the menus' search fields.
+ */
+export function matchesQuery(text: string, query: string): boolean {
+  return text.toLowerCase().includes(query.trim().toLowerCase())
+}
+
+/**
+ * A column's filter editor, from its TanStack `filterFn`: checkboxes for a
+ * value set, min/max for a number range, or none.
+ */
+export function filterKind(def: { filterFn?: unknown }): 'select' | 'range' | null {
+  return def.filterFn === 'arrIncludesSome' ? 'select' : def.filterFn === 'inNumberRange' ? 'range' : null
+}
+
+/**
  * The identity column (MU / Country / User / …), pinned first on every view.
  */
 function identityId<TData extends RowData>(columns: ColumnDef<TData>[]): string | undefined {

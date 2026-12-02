@@ -9,7 +9,7 @@ import {
   FACTORY_FIELD_ALIASES,
   WEALTH_FIELD_ALIASES,
 } from '@/lib/rows/field-bundles'
-import { tierIndex } from '@/lib/warera/api'
+import { tierIndex } from '@/lib/warera/tiers'
 
 /**
  * Friendly field names for the advanced filter. Underlying row keys still

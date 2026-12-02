@@ -61,6 +61,22 @@ export function formatCompact(n: number | null | undefined): string {
   return n == null ? EMPTY : compact.format(n)
 }
 
+const COMPACT_SUFFIX: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, t: 1e12 }
+
+/**
+ * Reads a typed number the way the tables show them: "1,234", "-5", "43.2B",
+ * "1.5k". Undefined for anything else.
+ */
+export function parseCompact(text: string): number | undefined {
+  const match = /^(-?(?:\d+(?:\.\d*)?|\.\d+))([kmbt])?$/i.exec(text.replaceAll(',', '').replaceAll(' ', ''))
+  if (!match) {
+    return undefined
+  }
+
+  // Rounded, so "4.35B" is 4350000000 rather than float noise.
+  return match[2] ? Math.round(Number(match[1]) * COMPACT_SUFFIX[match[2].toLowerCase()]) : Number(match[1])
+}
+
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'narrow' })
 
 /**

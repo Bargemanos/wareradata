@@ -1,6 +1,7 @@
 import type { EntityRef, LeaderFields } from '@/lib/rows'
-import type { Country, MU, Party, RankingTier, Region } from '@/lib/warera/api'
-import { RANKING_TIERS } from '@/lib/warera/api'
+import type { Country, MU, Party, Region } from '@/lib/warera/api'
+import type { RankingTier } from '@/lib/warera/tiers'
+import { RANKING_TIERS } from '@/lib/warera/tiers'
 
 export interface Lookups {
   countryById: Map<string, { name: string, code: string }>

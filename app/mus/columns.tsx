@@ -4,6 +4,8 @@ import type { ColumnDef } from '@/components/data-table/features'
 
 import type { MURow } from '@/lib/rows'
 
+import { MuTypeBadge } from '@/components/badges/mu-type-badge'
+import { MU_TYPE_META, MU_TYPES } from '@/components/badges/mu-type-meta'
 import { GroupCell } from '@/components/cells/group-cell'
 import { IdentityCell } from '@/components/cells/identity-cell'
 import { MuTypeCell } from '@/components/cells/mu-type-cell'
@@ -82,7 +84,15 @@ export const muColumns: ColumnDef<MURow>[] = buildColumns<MURow>(
         accessorKey: 'type',
         header: 'Type',
         cell: ({ row }) => <MuTypeCell mu={row.original} />,
-        meta: { width: 170 },
+        filterFn: 'arrIncludesSome',
+        meta: {
+          width: 170,
+          filterOptions: MU_TYPES.map(type => ({
+            value: type,
+            label: <MuTypeBadge type={type} />,
+            text: MU_TYPE_META[type].label,
+          })),
+        },
       },
       localeNumberColumn<MURow>('reputation', 'Reputation', { heat: 'median', heatCenter: 0, width: 135 }),
       localeNumberColumn<MURow>('dormitoriesLevel', 'Dorms', { heat: 'median', width: 105 }),

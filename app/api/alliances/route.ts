@@ -5,7 +5,7 @@ import { getSnapshot } from '@/lib/cache/memory'
 import { createTableRoute } from '@/lib/query'
 import { buffScore } from '@/lib/rows'
 import { GROUP_FIELD_ALIASES } from '@/lib/rows/field-bundles'
-import { tierIndex } from '@/lib/warera/api'
+import { tierIndex } from '@/lib/warera/tiers'
 
 /**
  * Friendly filter names; keep in sync with the cheatsheet in `alliances-table.tsx`.
