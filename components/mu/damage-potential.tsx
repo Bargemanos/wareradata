@@ -212,7 +212,9 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
 
   const ammo = {
     equipped: 'As equipped',
-    ...Object.fromEntries(Object.keys(rules.ammo).map(code => [code, humanizeCode(code)])),
+    ...Object.fromEntries(Object.entries(rules.ammo).map(([code, bonus]) => (
+      [code, `${humanizeCode(code)} (+${bonus}%)`]
+    ))),
   }
 
   return (
