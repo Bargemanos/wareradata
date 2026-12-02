@@ -70,7 +70,7 @@ const HOURS = HORIZONS.at(-1)!
  */
 const MAX_BONUS = 135
 
-const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'As they are', 'none': 'No pills' }
+const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'No new pills', 'none': 'No pills' }
 
 /**
  * The food that heals most, what serious fighters eat.
