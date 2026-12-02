@@ -17,6 +17,7 @@ import { Panel } from '@/components/panel'
 import { ProfileSidebar } from '@/components/profile/profile-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
 import { getUserEquipment } from '@/lib/cache/users'
+import { detailHref, idFromParam } from '@/lib/detail-href'
 import { pageMetadata } from '@/lib/metadata'
 
 import { getUserCasesByType } from '@/lib/warera/api'
@@ -62,7 +63,7 @@ async function resolveCasesByType(user: UserRow): Promise<CasesByType> {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getUser(id)
   if (!result) {
     return { title: 'User not found' }
@@ -80,14 +81,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     title: user.username,
     description: facts ? `${facts}. ${summary}` : summary,
-    path: `/users/${id}`,
+    path: detailHref('user', id, user.username),
     image: `/og/users/${id}`,
   })
 }
 
 export default async function UserDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getUser(id)
   if (!result) {
     notFound()

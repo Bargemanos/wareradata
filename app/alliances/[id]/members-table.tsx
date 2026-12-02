@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { detailHref } from '@/lib/detail-href'
 import { EMPTY, formatDecimal, formatNumber, formatPercent } from '@/lib/format'
 import { computeRanges } from '@/lib/query'
 
@@ -73,7 +74,9 @@ export function MembersTable({ alliance: a }: Props) {
                 <TableCell>
                   <span className="flex min-w-0 items-center gap-2">
                     <Flag code={m.code} />
-                    <InternalLink href={`/countries/${m.countryId}`} className="truncate">{m.name}</InternalLink>
+                    <InternalLink href={detailHref('country', m.countryId, m.name)} className="truncate">
+                      {m.name}
+                    </InternalLink>
                     {m.suspended && <Badge variant="destructive">suspended</Badge>}
                   </span>
                 </TableCell>

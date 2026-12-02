@@ -21,6 +21,7 @@ import {
   wealthPartRows,
 } from '@/components/detail/rank-map/rank-row'
 import { getSnapshot } from '@/lib/cache/memory'
+import { detailHref, idFromParam } from '@/lib/detail-href'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
 
@@ -56,7 +57,7 @@ const getAlliance = cache(async (id: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getAlliance(id)
   if (!result) {
     return { title: 'Alliance not found' }
@@ -65,14 +66,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     title: result.alliance.name,
     description: `WarEra.io alliance stats for ${result.alliance.name}: member countries, strength and wealth.`,
-    path: `/alliances/${id}`,
+    path: detailHref('alliance', id, result.alliance.name),
     image: `/og/alliances/${id}`,
   })
 }
 
 export default async function AllianceDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getAlliance(id)
   if (!result) {
     notFound()

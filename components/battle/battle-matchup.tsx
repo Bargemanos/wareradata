@@ -9,6 +9,7 @@ import { CompactNumber } from '@/components/cells/compact-number'
 import { Flag } from '@/components/flag'
 import { StackedBar } from '@/components/stacked-bar'
 import { Badge } from '@/components/ui/badge'
+import { detailHref } from '@/lib/detail-href'
 import { cn } from '@/lib/utils'
 
 const EMBLEM = 72
@@ -27,7 +28,7 @@ function battleVerb(b: BattleRow): string {
  */
 function SideEmblem({ side, won }: { side: BattleSide, won: boolean }) {
   const label = side.name ?? side.code ?? '?'
-  const href = side.id ? (side.kind === 'mu' ? `/mus/${side.id}` : `/countries/${side.id}`) : null
+  const href = side.id ? detailHref(side.kind, side.id, side.name) : null
   const emblem = side.kind === 'mu' ? <Avatar src={side.avatarUrl} name={label} size={EMBLEM} /> : (
     <Flag
       code={side.code}

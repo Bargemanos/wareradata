@@ -14,6 +14,7 @@ import { Panel } from '@/components/panel'
 import { getBattleDetail } from '@/lib/cache/battle-detail'
 import { getLiveActiveBattles } from '@/lib/cache/live-battles'
 import { getSnapshot } from '@/lib/cache/memory'
+import { battleName, detailHref, idFromParam } from '@/lib/detail-href'
 import { pageMetadata } from '@/lib/metadata'
 
 interface PageProps {
@@ -34,26 +35,25 @@ const getBattle = cache(async (id: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getBattle(id)
   if (!result) {
     return { title: 'Battle not found' }
   }
 
-  const { attackerName, defenderName } = result
-  const title = `${attackerName ?? '?'} vs ${defenderName ?? '?'}`
+  const title = battleName(result)
 
   return pageMetadata({
     title,
     description: `WarEra.io battle stats: ${title}.`,
-    path: `/battles/${id}`,
+    path: detailHref('battle', id, title),
     image: `/og/battles/${id}`,
   })
 }
 
 export default async function BattleDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const [battle, detail] = await Promise.all([getBattle(id), getBattleDetail(id)])
   if (!battle) {
     notFound()

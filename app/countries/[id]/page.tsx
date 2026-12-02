@@ -22,6 +22,7 @@ import {
 } from '@/components/detail/rank-map/rank-row'
 import { getActiveBattlesByCountry, getLiveActiveBattles } from '@/lib/cache/live-battles'
 import { getSnapshot } from '@/lib/cache/memory'
+import { detailHref, idFromParam } from '@/lib/detail-href'
 import { pageMetadata } from '@/lib/metadata'
 import { computeRanges, firstPage } from '@/lib/query'
 import { groupMembers } from '@/lib/rows'
@@ -83,7 +84,7 @@ const getCountry = cache(async (id: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getCountry(id)
   if (!result) {
     return { title: 'Country not found' }
@@ -92,14 +93,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     title: result.country.name,
     description: `WarEra.io country stats for ${result.country.name}: citizens, military units, parties, government, economy and active battles.`,
-    path: `/countries/${id}`,
+    path: detailHref('country', id, result.country.name),
     image: `/og/countries/${id}`,
   })
 }
 
 export default async function CountryDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getCountry(id)
   if (!result) {
     notFound()

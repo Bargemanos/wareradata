@@ -6,14 +6,15 @@ import { TableAvatar } from '@/components/cells/table-avatar'
 import { EmptyDash } from '@/components/empty-dash'
 import { InternalLink } from '@/components/links'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { detailHref } from '@/lib/detail-href'
 
-const KINDS = {
-  mu: { path: '/mus', filter: 'mu', label: 'Military unit' },
-  party: { path: '/parties', filter: 'party', label: 'Party' },
+const LABELS = {
+  mu: 'Military unit',
+  party: 'Party',
 } as const
 
 interface Props {
-  kind: keyof typeof KINDS
+  kind: keyof typeof LABELS
   name: string | null
 
   /**
@@ -53,9 +54,8 @@ export function GroupCell({ kind, name, id, avatarUrl, bold, countryCode, iconOn
     return <EmptyDash />
   }
 
-  const { path, filter, label } = KINDS[kind]
-  // Quoted, since group names often contain spaces.
-  const href = id ? `${path}/${id}` : `/users?q=${encodeURIComponent(`${filter}:"${name}"`)}`
+  // The kind doubles as the /users filter key; quoted, since group names often contain spaces.
+  const href = id ? detailHref(kind, id, name) : `/users?q=${encodeURIComponent(`${kind}:"${name}"`)}`
 
   if (iconOnly && avatarUrl !== undefined) {
     return (
@@ -65,7 +65,7 @@ export function GroupCell({ kind, name, id, avatarUrl, bold, countryCode, iconOn
         </TooltipTrigger>
         <TooltipContent className="max-w-64">
           <div className="text-sm font-medium">{name}</div>
-          <div className="text-neutral-400">{label}</div>
+          <div className="text-neutral-400">{LABELS[kind]}</div>
         </TooltipContent>
       </Tooltip>
     )

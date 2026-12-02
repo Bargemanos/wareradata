@@ -1,7 +1,8 @@
 import type { Snapshot } from '@/lib/cache/memory'
 
-import { formatNumber } from '@/lib/format'
+import { detailHref } from '@/lib/detail-href'
 
+import { formatNumber } from '@/lib/format'
 import 'server-only'
 
 export type SearchKind = 'country' | 'mu' | 'user'
@@ -81,7 +82,7 @@ export function search(snapshot: Snapshot, rawQuery: string): SearchHit[] {
       kind: 'country' as const,
       id: c.id,
       name: c.name,
-      href: `/countries/${c.id}`,
+      href: detailHref('country', c.id, c.name),
       avatarUrl: null,
       colorScheme: null,
       countryCode: c.code,
@@ -91,7 +92,7 @@ export function search(snapshot: Snapshot, rawQuery: string): SearchHit[] {
       kind: 'mu' as const,
       id: m.id,
       name: m.name,
-      href: `/mus/${m.id}`,
+      href: detailHref('mu', m.id, m.name),
       avatarUrl: m.avatarUrl,
       colorScheme: null,
       countryCode: m.countryCode,
@@ -101,7 +102,7 @@ export function search(snapshot: Snapshot, rawQuery: string): SearchHit[] {
       kind: 'user' as const,
       id: u.id,
       name: u.username,
-      href: `/users/${u.id}`,
+      href: detailHref('user', u.id, u.username),
       avatarUrl: u.avatarUrl,
       colorScheme: u.colorScheme,
       countryCode: u.countryCode,

@@ -22,6 +22,7 @@ import { RefreshButton } from '@/components/detail/refresh-button'
 import { DamagePotential, DamagePotentialSection } from '@/components/mu/damage-potential'
 import { MUSidebar } from '@/components/mu/mu-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
+import { detailHref, idFromParam } from '@/lib/detail-href'
 import { DAY_MS, isOlderThan } from '@/lib/format'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
@@ -47,7 +48,7 @@ const getMU = cache(async (id: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getMU(id)
   if (!result) {
     return { title: 'MU not found' }
@@ -59,14 +60,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageMetadata({
     title: mu.name,
     description: `WarEra.io military unit${from} with ${mu.memberCount} members: points, damage, gear and member stats.`,
-    path: `/mus/${id}`,
+    path: detailHref('mu', id, mu.name),
     image: `/og/mus/${id}`,
   })
 }
 
 export default async function MUDetailPage({ params }: PageProps) {
   await connection()
-  const { id } = await params
+  const id = idFromParam((await params).id)
   const result = await getMU(id)
   if (!result) {
     notFound()
