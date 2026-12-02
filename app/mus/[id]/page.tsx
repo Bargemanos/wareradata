@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import type { RankMapGroup } from '@/components/detail/rank-map/rank-map'
 import type { MURow } from '@/lib/rows'
 
+import { TrendingUp } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import { cache } from 'react'
@@ -17,8 +18,11 @@ import {
   wealthPartRows,
 } from '@/components/detail/rank-map/rank-row'
 import { RefreshButton } from '@/components/detail/refresh-button'
+import { ForecastSidebarSection, MuForecast } from '@/components/mu/mu-forecast'
 import { MUSidebar } from '@/components/mu/mu-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
+import { loadUsersByIds } from '@/lib/cache/users-store'
+import { fighterFromUser } from '@/lib/combat/forecast'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
 
@@ -26,6 +30,7 @@ import { requestMuRefresh } from './actions'
 
 interface PageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ vs?: string }>
 }
 
 /**
@@ -60,15 +65,39 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   })
 }
 
-export default async function MUDetailPage({ params }: PageProps) {
+export default async function MUDetailPage({ params, searchParams }: PageProps) {
   await connection()
   const { id } = await params
+  const { vs } = await searchParams
   const result = await getMU(id)
   if (!result) {
     notFound()
   }
 
   const { mu, mus, members } = result
+  const { users, battles } = await getSnapshot()
+  const rivalMu = mus.find(m => m.id === vs)
+    ?? mus.filter(m => m.id !== mu.id && m.countryCode === mu.countryCode).sort((a, b) => (b.weeklyDamage ?? 0) - (a.weeklyDamage ?? 0))[0]
+  const rivalIds = users.filter(u => u.muId === rivalMu?.id).map(u => u.id)
+  const raw = await loadUsersByIds(new Set([...members.rows.map(m => m.id), ...rivalIds]))
+  const toFighters = (ids: string[]) => ids.map(i => raw.get(i)).filter(u => u !== undefined)
+    .map(u => fighterFromUser(u, Date.now())).filter(f => f !== null)
+  const fighters = toFighters(members.rows.map(m => m.id))
+  const rival = rivalMu ? { id: rivalMu.id, name: rivalMu.name, fighters: toFighters(rivalIds) } : null
+  const fronts = battles
+    .filter(b => b.isActive && (b.attackerCode === mu.countryCode || b.defenderCode === mu.countryCode))
+    .map((b) => {
+      const ours = b.attackerCode === mu.countryCode ? 'attacker' : 'defender'
+
+      return {
+        id: b.id,
+        region: b.regionName,
+        us: ours === 'attacker' ? b.attackerName : b.defenderName,
+        them: ours === 'attacker' ? b.defenderName : b.attackerName,
+        ourDamage: ours === 'attacker' ? b.roundAttackerDamage : b.roundDefenderDamage,
+        theirDamage: ours === 'attacker' ? b.roundDefenderDamage : b.roundAttackerDamage,
+      }
+    })
 
   return (
     <DetailLayout
@@ -76,7 +105,9 @@ export default async function MUDetailPage({ params }: PageProps) {
         <MUSidebar
           mu={mu}
           refresh={<RefreshButton id={mu.id} action={requestMuRefresh} lastRefreshedAt={mu.lastRefreshedAt} />}
-        />
+        >
+          <ForecastSidebarSection fighters={fighters} />
+        </MUSidebar>
       )}
     >
       <MembersSection
@@ -92,6 +123,7 @@ export default async function MUDetailPage({ params }: PageProps) {
         }}
         baseFilter={`muId:${mu.id}`}
         omitColumns={['muName']}
+        extraTab={{ id: 'forecast', label: 'Forecast', icon: <TrendingUp />, content: <MuForecast fighters={fighters} rival={rival} fronts={fronts} /> }}
       />
     </DetailLayout>
   )

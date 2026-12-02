@@ -16,7 +16,7 @@ import { formatDate, formatNumber } from '@/lib/format'
  * The MU page's left column: who the MU is, then its members' condition.
  * Everything ranked lives in the rank map instead.
  */
-export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
+export function MUSidebar({ mu, refresh, children }: { mu: MURow, refresh: ReactNode, children?: ReactNode }) {
   return (
     <DetailSidebar
       // MUs have no colour scheme, so a neutral wash stands in for the profile's.
@@ -52,6 +52,7 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
       </SidebarIdentity>
 
       <GroupCondition row={mu} />
+      {children}
     </DetailSidebar>
   )
 }
