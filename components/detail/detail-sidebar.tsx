@@ -7,6 +7,7 @@ import { HighlightedPlayerProvider } from '@/components/detail/rank-map/member-t
 import { PageMain } from '@/components/layout/page-main'
 import { ExternalLink } from '@/components/links'
 import { Panel } from '@/components/panel'
+import { TierBadge } from '@/components/badges/tier-badge'
 import { SidebarTierBesideName, SidebarTierKicker, TIER_MOCK, tierText } from '@/components/detail/sidebar-tier'
 import { wareraUrl } from '@/lib/warera/urls'
 
@@ -77,6 +78,7 @@ export function SidebarIdentity({ name, badges, tier, kind, id, children }: Iden
       </div>
       {tier && <SidebarTierKicker {...tier} />}
       <dl className="space-y-1 text-sm">
+        {tier?.tier && TIER_MOCK === 'factpill' && <Fact label="Tier"><TierBadge tier={tier.tier} /></Fact>}
         {tier?.tier && TIER_MOCK === 'fact' && (
           <Fact label={`${tier.measure[0].toUpperCase()}${tier.measure.slice(1)} tier`}>
             <span className={`font-medium capitalize ${tierText[tier.tier]}`}>{tier.tier}</span>

@@ -5,7 +5,7 @@ import { TierBadge } from '@/components/badges/tier-badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 // MOCK switch: now | text | kicker | fact | gem
-export const TIER_MOCK = (process.env.NEXT_PUBLIC_TIER_MOCK ?? 'gem') as string
+export const TIER_MOCK = (process.env.NEXT_PUBLIC_TIER_MOCK ?? 'factpill') as string
 
 export const tierText: Record<RankingTier, string> = {
   bronze: 'text-orange',
