@@ -156,6 +156,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
           ))}
         </div>
         <PotentialChart running={total} start={props.start} />
+        <HowItWorks inactive={inactive} />
       </Panel>
 
       <TableFrame>
@@ -196,13 +197,25 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
         </Table>
       </TableFrame>
 
-      <p className="text-muted-foreground text-xs">
-        {'An upper bound: every member hits with all the health and hunger shown right away, then with their regen, '
-          + `eating a food per hunger point and asking the MU for help every ${HELP_EVERY_HOURS}h. The bars are their `
-          + 'last refresh plus the regen since, unless all are set to full.'}
-        {inactive.members > 0 && ` ${plural(inactive.members, 'member')} not seen in ${inactive.days} days left out.`}
-      </p>
     </div>
+  )
+}
+
+/**
+ * The model in plain words, under the chart.
+ */
+function HowItWorks({ inactive }: { inactive: Inactive }) {
+  return (
+    <p className="text-muted-foreground text-xs">
+      <span className="text-foreground font-medium">How it's worked out. </span>
+      {`For each member seen in the last ${inactive.days} days, we take their skills and equipped gear and their `
+        + 'health and hunger: their last refresh plus the regen since, or full if you pick All full. They hit with '
+        + 'all of it right away, then with their regen as it comes in, eating a food per hunger point and asking the '
+        + `MU for help every ${HELP_EVERY_HOURS}h. Each hit does their average damage, misses and crits included, `
+        + 'with their ammo and your battle bonus; pills raise or lower it while they last. Armor and dodge make a hit '
+        + 'cost less health. It assumes nobody holds back, so treat it as an upper bound.'}
+      {inactive.members > 0 && ` ${plural(inactive.members, 'member')} not seen for longer are left out.`}
+    </p>
   )
 }
 
