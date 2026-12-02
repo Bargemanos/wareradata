@@ -3,7 +3,6 @@ import type { MURow } from '@/lib/rows'
 
 import { Avatar } from '@/components/avatar'
 import { MuTypeBadge } from '@/components/badges/mu-type-badge'
-import { TierBadge } from '@/components/badges/tier-badge'
 import { CountryCell } from '@/components/cells/country-cell'
 import { LeaderCell } from '@/components/cells/leader-cell'
 import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail-sidebar'
@@ -26,7 +25,7 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
     >
       <SidebarIdentity
         name={mu.name}
-        badges={mu.damageTier && <TierBadge tier={mu.damageTier} />}
+        tier={{ tier: mu.damageTier, measure: 'damage' }}
         kind="mu"
         id={mu.id}
       >

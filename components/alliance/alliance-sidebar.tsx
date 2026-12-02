@@ -1,6 +1,5 @@
 import type { AllianceRow, StrategicBonusRow } from '@/lib/rows'
 
-import { TierBadge } from '@/components/badges/tier-badge'
 import { AllianceAvatar } from '@/components/cells/alliance-avatar'
 import { LeaderCell } from '@/components/cells/leader-cell'
 import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail-sidebar'
@@ -40,7 +39,7 @@ export function AllianceSidebar({ alliance: a, citizenCount, strategicBonus }: P
     >
       <SidebarIdentity
         name={a.name}
-        badges={a.developmentTier && <TierBadge tier={a.developmentTier} />}
+        tier={{ tier: a.developmentTier, measure: 'development' }}
         kind="alliance"
         id={a.id}
       >

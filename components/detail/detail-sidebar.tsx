@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 
 import type { WareraEntityKind } from '@/lib/warera/urls'
+import type { SidebarTierInfo } from '@/components/detail/sidebar-tier'
 
 import { HighlightedPlayerProvider } from '@/components/detail/rank-map/member-ticks'
 import { PageMain } from '@/components/layout/page-main'
 import { ExternalLink } from '@/components/links'
 import { Panel } from '@/components/panel'
+import { SidebarTierBesideName, SidebarTierKicker, TIER_MOCK, tierText } from '@/components/detail/sidebar-tier'
 import { wareraUrl } from '@/lib/warera/urls'
 
 interface Props {
@@ -52,6 +54,7 @@ interface IdentityProps {
    * Shown beside the name (tier, status).
    */
   badges?: ReactNode
+  tier?: SidebarTierInfo
   kind: WareraEntityKind
   id: string
 
@@ -64,14 +67,23 @@ interface IdentityProps {
 /**
  * The sidebar's top block: name and badges, the fact list, and the WarEra.io link.
  */
-export function SidebarIdentity({ name, badges, kind, id, children }: IdentityProps) {
+export function SidebarIdentity({ name, badges, tier, kind, id, children }: IdentityProps) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="font-brand text-[32px] leading-none tracking-wide break-all">{name}</h1>
+        {tier && <SidebarTierBesideName {...tier} />}
         {badges}
       </div>
-      <dl className="space-y-1 text-sm">{children}</dl>
+      {tier && <SidebarTierKicker {...tier} />}
+      <dl className="space-y-1 text-sm">
+        {tier?.tier && TIER_MOCK === 'fact' && (
+          <Fact label={`${tier.measure[0].toUpperCase()}${tier.measure.slice(1)} tier`}>
+            <span className={`font-medium capitalize ${tierText[tier.tier]}`}>{tier.tier}</span>
+          </Fact>
+        )}
+        {children}
+      </dl>
       <ExternalLink href={wareraUrl(kind, id)}>WarEra.io</ExternalLink>
     </div>
   )

@@ -5,7 +5,6 @@ import type { CasesByType, Equipment } from '@/lib/warera/api'
 
 import { Avatar } from '@/components/avatar'
 import { BuffBadge } from '@/components/badges/buff-badge'
-import { TierBadge } from '@/components/badges/tier-badge'
 import { BADGE } from '@/components/badges/tone'
 import { CountryCell } from '@/components/cells/country-cell'
 import { GroupCell } from '@/components/cells/group-cell'
@@ -69,11 +68,11 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
     >
       <SidebarIdentity
         name={user.username}
+        tier={{ tier: user.levelTier, measure: 'level' }}
         kind="user"
         id={user.id}
         badges={(
           <>
-            {user.levelTier && <TierBadge tier={user.levelTier} />}
             {user.buffStatus != null && (
               <BuffBadge status={user.buffStatus} endsAt={user.buffEndsAt} />
             )}

@@ -2,7 +2,6 @@ import type { Range } from '@/lib/query'
 import type { ActiveBattleSummary, CountryRow, StrategicBonusRow } from '@/lib/rows'
 
 import { BattleCountBadge } from '@/components/badges/battle-count-badge'
-import { TierBadge } from '@/components/badges/tier-badge'
 import { HeatCell } from '@/components/data-table/heat-cell'
 import { DetailSidebar, Fact, SidebarIdentity, SidebarSection } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
@@ -43,7 +42,7 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
     >
       <SidebarIdentity
         name={c.name}
-        badges={c.damageTier && <TierBadge tier={c.damageTier} />}
+        tier={{ tier: c.damageTier, measure: 'damage' }}
         kind="country"
         id={c.id}
       >
