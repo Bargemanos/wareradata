@@ -1,7 +1,8 @@
 'use client'
 
+import type { BarSegment } from '@/components/stacked-bar'
 import type { FactoryLedgerRow, LedgerEmployee } from '@/lib/factories/ledger'
-import { useLayoutEffect, useRef, useState } from 'react'
+
 import {
   Area,
   CartesianGrid,
@@ -13,14 +14,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
-import { CHART_AXIS, CHART_GRID } from '@/components/chart'
-import { ChartTooltip } from '@/components/chart-tooltip'
+import { ChartTooltip } from '@/components/chart/chart-tooltip'
 
+import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
 import { COLOR } from '@/components/colors'
 import { ItemIcon } from '@/components/item-icon'
 import { Panel } from '@/components/panel'
+import { StackedBar } from '@/components/stacked-bar'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { potentialLeft } from '@/lib/factories/employee-stats'
@@ -39,31 +40,6 @@ interface Point {
    */
   value: number
   color: string
-}
-
-const AXIS_TEXT = 'fill-muted-foreground text-[11px] tabular-nums'
-
-/**
- * The element's rendered width. The bars draw at real pixel size so text keeps
- * its size however wide the card gets.
- */
-function useWidth<T extends Element>(initial: number) {
-  const ref = useRef<T>(null)
-  const [width, setWidth] = useState(initial)
-
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) {
-      return
-    }
-
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    observer.observe(element)
-
-    return () => observer.disconnect()
-  }, [])
-
-  return [ref, width] as const
 }
 
 /**
@@ -211,12 +187,9 @@ function netFill(net: number, best: number): string {
   return `color-mix(in oklch, var(--green) ${Math.round(40 + t * 60)}%, var(--muted))`
 }
 
-interface Segment {
-  key: string
+interface Segment extends BarSegment {
   label: string
-  points: number
   net: number
-  color: string
 }
 
 /**
@@ -228,14 +201,14 @@ function segments(row: FactoryLedgerRow, best: number): Segment[] {
     {
       key: 'engine',
       label: `Engine Lvl ${row.engineLevel}`,
-      points: row.enginePointsPerDay,
+      value: row.enginePointsPerDay,
       net: row.engineNetPerDay,
       color: ENGINE_FILL,
     },
     ...row.employees.map(employee => ({
       key: employee.id,
       label: employee.name,
-      points: employee.pointsPerDay,
+      value: employee.pointsPerDay,
       net: employee.netPerDay,
       color: netFill(employee.netPerDay, best),
     })),
@@ -270,7 +243,7 @@ function FactoryBreakdown({ row, parts }: { row: FactoryLedgerRow, parts: Segmen
               <Swatch color={part.color} />
               {part.label}
             </span>
-            <span className="text-right">{Math.round(part.points)}</span>
+            <span className="text-right">{Math.round(part.value)}</span>
             <span className={cn('text-right', netClass(part.net))}>{goldSigned(part.net)}</span>
           </div>
         ))}
@@ -294,84 +267,37 @@ function FactoryBreakdown({ row, parts }: { row: FactoryLedgerRow, parts: Segmen
   )
 }
 
+const BAR_ROW = 'hover:bg-foreground/5 flex h-[22px] cursor-help items-center gap-1.5 rounded-sm'
+
 /**
- * Production points per factory, stacked engine-first then each employee, with
- * Net/day at the end of the bar.
+ * Production points per factory on one scale, stacked engine-first then each
+ * employee, with Net/day after the bar.
  */
 function OutputBars({ rows }: { rows: FactoryLedgerRow[] }) {
   const best = Math.max(0, ...rows.flatMap(row => row.employees.map(employee => employee.netPerDay)))
-  const [ref, width] = useWidth<HTMLDivElement>(380)
-  const rowH = 22
-  const left = 40
-  const right = 70
   const max = Math.max(1, ...rows.map(row => row.pointsPerDay))
-  const scale = (points: number) => (points / max) * (width - left - right)
-  const height = rows.length * rowH
 
   return (
-    <div ref={ref}>
-      <svg
-        width={width}
-        height={height}
-        className="block"
-        role="img"
-        aria-label="Production points per day by factory"
-      >
-        {rows.map((row, index) => {
-          const top = index * rowH + 3
-          const parts = segments(row, best)
-          let acc = 0
+    <div className="text-[11px] tabular-nums">
+      {rows.map((row) => {
+        const parts = segments(row, best)
 
-          return (
-            <g key={row.id}>
-              <text x={left - 6} y={top + 12} textAnchor="end" className={AXIS_TEXT}>{row.name}</text>
-              {parts.map((part) => {
-                const x0 = left + scale(acc)
-                acc += part.points
-
-                return (
-                  <rect
-                    key={part.key}
-                    x={x0}
-                    y={top}
-                    width={Math.max(0, scale(part.points) - 1.5)}
-                    height={rowH - 7}
-                    rx={2}
-                    fill={part.color}
-                  />
-                )
-              })}
-              <text
-                x={left + scale(acc) + 6}
-                y={top + 12}
-                className={cn(
-                  'text-[11px] tabular-nums',
-                  row.netPerDay >= 0 ? 'fill-green' : 'fill-red',
-                )}
-              >
-                {goldSigned(row.netPerDay)}
-              </text>
-              {/* One hover target per row, so the tooltip explains the whole bar. */}
-              <Tooltip>
-                <TooltipTrigger
-                  render={(
-                    <rect
-                      x={0}
-                      y={index * rowH}
-                      width={width}
-                      height={rowH}
-                      className="hover:fill-foreground/5 cursor-help fill-transparent"
-                    />
-                  )}
-                />
-                <TooltipContent side="top" className="max-w-none">
-                  <FactoryBreakdown row={row} parts={parts} />
-                </TooltipContent>
-              </Tooltip>
-            </g>
-          )
-        })}
-      </svg>
+        return (
+          // One hover target per row, so the tooltip explains the whole bar.
+          <Tooltip key={row.id}>
+            <TooltipTrigger render={<div className={BAR_ROW} />}>
+              <span className="text-muted-foreground w-8 shrink-0 text-right">{row.name}</span>
+              <div style={{ width: `calc((100% - 7rem) * ${row.pointsPerDay / max})` }}>
+                <StackedBar className="h-[15px]" segments={parts} />
+              </div>
+              <span className={row.netPerDay >= 0 ? 'text-green' : 'text-red'}>{goldSigned(row.netPerDay)}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-none">
+              <FactoryBreakdown row={row} parts={parts} />
+            </TooltipContent>
+          </Tooltip>
+        )
+      })}
     </div>
   )
 }

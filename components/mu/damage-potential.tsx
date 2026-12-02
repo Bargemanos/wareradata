@@ -5,15 +5,15 @@ import type { Fighter, FightRules, PillPlan, Scenario } from '@/lib/combat/poten
 import type { UserRow } from '@/lib/rows'
 import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 
-import { Suspense, useId } from 'react'
+import { Suspense } from 'react'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { BuffBadge } from '@/components/badges/buff-badge'
 import { CompactNumber } from '@/components/cells/compact-number'
 import { PercentBar } from '@/components/cells/percent-bar'
 import { UserNameCell } from '@/components/cells/user-name-cell'
-import { CHART_AXIS, CHART_GRID } from '@/components/chart'
-import { ChartTooltip } from '@/components/chart-tooltip'
+import { ChartTooltip } from '@/components/chart/chart-tooltip'
+import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
 import { COLOR } from '@/components/colors'
 import { TableFrame } from '@/components/data-table/table-frame'
 import { SidebarSection } from '@/components/detail/detail-sidebar'
@@ -280,18 +280,11 @@ const STEPS_PER_HOUR = 60 / STEP_MINUTES
  * The running total as an area with hour marks, and a crosshair tooltip.
  */
 function PotentialChart({ running, start }: { running: number[], start: number }) {
-  const fillId = useId()
   const points = running.map((total, step) => ({ hours: step / STEPS_PER_HOUR, total }))
 
   return (
     <ResponsiveContainer width="100%" height={200}>
       <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-        <defs>
-          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={COLOR.red} stopOpacity={0.3} />
-            <stop offset="100%" stopColor={COLOR.red} stopOpacity={0.02} />
-          </linearGradient>
-        </defs>
         <CartesianGrid {...CHART_GRID} vertical={false} />
         {HORIZONS.map(hours => <ReferenceLine key={hours} x={hours} {...CHART_GRID} />)}
         <XAxis
@@ -331,7 +324,8 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           type="monotone"
           stroke={COLOR.red}
           strokeWidth={2}
-          fill={`url(#${fillId})`}
+          fill={COLOR.red}
+          fillOpacity={0.12}
           isAnimationActive={false}
           activeDot={{ r: 4, strokeWidth: 0 }}
         />
