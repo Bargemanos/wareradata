@@ -3,7 +3,14 @@
 import type { Fighter, FightRules, PillPlan, Scenario } from '@/lib/combat/potential'
 
 import type { UserRow } from '@/lib/rows'
-import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import {
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from 'nuqs'
 
 import { Suspense } from 'react'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -24,6 +31,7 @@ import { SectionHeading } from '@/components/detail/section-heading'
 import { humanizeCode } from '@/components/factories/format'
 import { InfoPopover } from '@/components/info-popover'
 import { Panel } from '@/components/panel'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -36,6 +44,7 @@ import {
   totalAfter,
 } from '@/lib/combat/potential'
 import { formatCompact, formatDuration, HOUR_MS, percentOf, plural } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 type MemberUser = Pick<
   UserRow,
@@ -105,28 +114,33 @@ function useScenario(rules: FightRules) {
     ammo: parseAsString.withDefault('equipped'),
     pill: parseAsStringLiteral(PILL_PLANS).withDefault('max'),
     full: parseAsBoolean.withDefault(false),
+
+    // Members left out by hand, say because they're away.
+    out: parseAsArrayOf(parseAsString).withDefault([]),
   })
 
-  const scenario: Scenario = {
+  const scenario = {
     ...query,
     food: query.food in rules.foods ? query.food : bestFood(rules),
     ammo: query.ammo in rules.ammo ? query.ammo : 'equipped',
-  }
+  } satisfies Scenario
 
   return [scenario, setScenario] as const
 }
 
 function usePotential({ members, rules, start }: Props) {
-  const [scenario] = useScenario(rules)
+  const [scenario, setScenario] = useScenario(rules)
   const rows = members.map(member => ({
     ...member,
     bars: startingBars(member.fighter, scenario, start),
     running: memberPotential(member.fighter, scenario, rules, start, HOURS),
+    counted: !scenario.out.includes(member.user.id),
   }))
 
-  const total = rows[0]?.running.map((_, step) => rows.reduce((sum, row) => sum + row.running[step], 0)) ?? []
+  const counted = rows.filter(row => row.counted)
+  const total = rows[0]?.running.map((_, step) => counted.reduce((sum, row) => sum + row.running[step], 0)) ?? []
 
-  return { scenario, rows, total }
+  return { scenario, setScenario, rows, countedMembers: counted.length, total }
 }
 
 /**
@@ -142,7 +156,8 @@ export function DamagePotential(props: Props & { inactive: Inactive }) {
 }
 
 function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inactive }) {
-  const { rows, total } = usePotential(props)
+  const { scenario, setScenario, rows, countedMembers, total } = usePotential(props)
+  const setOut = (out: string[]) => setScenario({ out: out.length ? out : null })
   const sorted = rows.toSorted((left, right) => (right.running.at(-1) ?? 0) - (left.running.at(-1) ?? 0))
 
   return (
@@ -164,6 +179,14 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
         <Table className="min-w-[920px] table-fixed">
           <TableHeader>
             <TableRow>
+              <TableHead className="w-8">
+                <Checkbox
+                  aria-label="Count all members"
+                  checked={countedMembers === rows.length}
+                  indeterminate={countedMembers > 0 && countedMembers < rows.length}
+                  onCheckedChange={all => setOut(all ? [] : rows.map(row => row.user.id))}
+                />
+              </TableHead>
               <TableHead className="w-40">Member</TableHead>
               <TableHead className="w-24">Pill</TableHead>
               <TableHead className="w-24">Health</TableHead>
@@ -174,11 +197,24 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
           </TableHeader>
           <TableBody>
             <TableRow className="bg-muted/40 font-medium">
-              <TableCell colSpan={4}>{`All ${rows.length} members`}</TableCell>
+              <TableCell colSpan={5}>
+                {countedMembers === rows.length
+                  ? `All ${rows.length} members`
+                  : `${countedMembers} of ${rows.length} members`}
+              </TableCell>
               <DamageCells running={total} />
             </TableRow>
-            {sorted.map(({ user, fighter, bars, running }) => (
-              <TableRow key={user.id}>
+            {sorted.map(({ user, fighter, bars, running, counted }) => (
+              <TableRow key={user.id} className={cn(!counted && 'opacity-50')}>
+                <TableCell>
+                  <Checkbox
+                    aria-label={`Count ${user.username}`}
+                    checked={counted}
+                    onCheckedChange={count => setOut(
+                      count ? scenario.out.filter(id => id !== user.id) : [...scenario.out, user.id],
+                    )}
+                  />
+                </TableCell>
                 <TableCell>
                   <UserNameCell
                     userId={user.id}
@@ -215,7 +251,8 @@ function HowItWorks({ inactive }: { inactive: Inactive }) {
           <dt className="text-muted-foreground">Members</dt>
           <dd>
             {`Seen in the last ${inactive.days} days`}
-            {inactive.members > 0 && `; ${plural(inactive.members, 'member')} left out`}
+            {inactive.members > 0 && ` (${plural(inactive.members, 'member')} left out)`}
+            , unless you untick them in the table
           </dd>
           <dt className="text-muted-foreground">Start</dt>
           <dd>Health and hunger at their last refresh plus the regen since, or all full</dd>
