@@ -13,7 +13,7 @@ import {
 } from 'nuqs'
 
 import { Suspense } from 'react'
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { BuffBadge } from '@/components/badges/buff-badge'
 import { CompactNumber } from '@/components/cells/compact-number'
@@ -21,12 +21,10 @@ import { PercentBar } from '@/components/cells/percent-bar'
 import { UserNameCell } from '@/components/cells/user-name-cell'
 import { ChartTooltip } from '@/components/chart/chart-tooltip'
 import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
-import { roundTicks } from '@/components/chart/ticks'
 import { COLOR } from '@/components/colors'
 import { TableFrame } from '@/components/data-table/table-frame'
 import { BarRow } from '@/components/detail/bar-row'
 import { SidebarSection } from '@/components/detail/detail-sidebar'
-import { Kpi } from '@/components/detail/kpi'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { humanizeCode } from '@/components/factories/format'
 import { InfoPopover } from '@/components/info-popover'
@@ -43,7 +41,7 @@ import {
   STEP_MINUTES,
   totalAfter,
 } from '@/lib/combat/potential'
-import { formatCompact, formatDuration, HOUR_MS, percentOf, plural } from '@/lib/format'
+import { formatCompactFixed, formatDuration, HOUR_MS, percentOf, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type MemberUser = Pick<
@@ -76,13 +74,6 @@ interface Inactive {
 
 const HORIZONS = [1, 2, 4, 8, 12, 24]
 const HOURS = HORIZONS.at(-1)!
-
-/**
- * A headline's label: 0 hours is what the members can hit right now.
- */
-function horizonLabel(hours: number): string {
-  return hours ? `Next ${hours}h` : 'Now'
-}
 
 /**
  * The game caps battle bonus at 105%, 135% in revolts.
@@ -166,11 +157,6 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 
       <Panel className="space-y-5">
         <SectionHeading title="Damage potential" />
-        <div className="grid grid-cols-4 gap-4 sm:grid-cols-7">
-          {[0, ...HORIZONS].map(hours => (
-            <Kpi key={hours} label={horizonLabel(hours)} value={<CompactNumber value={totalAfter(total, hours)} />} />
-          ))}
-        </div>
         <PotentialChart running={total} start={props.start} />
         <HowItWorks inactive={inactive} />
       </Panel>
@@ -347,34 +333,30 @@ function clock(ms: number): string {
 const STEPS_PER_HOUR = 60 / STEP_MINUTES
 
 /**
- * The running total as an area with hour marks, and a crosshair tooltip.
+ * The marks labelled on the curve; the first hours sit too close to label.
+ */
+const CURVE_MARKS = [0, 4, 8, 12, 24]
+
+/**
+ * The running total as an area with its value labelled at each mark, and a
+ * crosshair tooltip for any moment in between.
  */
 function PotentialChart({ running, start }: { running: number[], start: number }) {
-  const yTicks = roundTicks(running.at(-1) || 1, 4)
   const points = running.map((total, step) => ({ hours: step / STEPS_PER_HOUR, total }))
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
-      <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-        <CartesianGrid {...CHART_GRID} vertical={false} />
-        {HORIZONS.map(hours => <ReferenceLine key={hours} x={hours} {...CHART_GRID} />)}
+    <ResponsiveContainer width="100%" height={220}>
+      <AreaChart data={points} margin={{ top: 28, right: 24, bottom: 0, left: 24 }}>
+        {CURVE_MARKS.slice(1).map(hours => <ReferenceLine key={hours} x={hours} {...CHART_GRID} />)}
         <XAxis
           {...CHART_AXIS}
           dataKey="hours"
           type="number"
           domain={[0, HOURS]}
-          ticks={[0, ...HORIZONS]}
+          ticks={CURVE_MARKS}
           tickFormatter={(hours: number) => (hours ? `${hours}h` : 'Now')}
-          // The first marks crowd each other on phones.
-          interval="preserveStartEnd"
         />
-        <YAxis
-          {...CHART_AXIS}
-          width={44}
-          domain={[0, yTicks.at(-1)!]}
-          ticks={yTicks}
-          tickFormatter={formatCompact}
-        />
+        <YAxis hide domain={[0, running.at(-1) || 1]} />
         <Tooltip
           cursor={{ stroke: 'var(--muted-foreground)' }}
           isAnimationActive={false}
@@ -391,7 +373,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
                 <div className="text-neutral-400">
                   {`${clock(start + ahead)} · ${ahead ? `+${formatDuration(ahead)}` : 'Now'}`}
                 </div>
-                <div className="text-sm font-medium tabular-nums">{formatCompact(point.total)}</div>
+                <div className="text-sm font-medium tabular-nums">{formatCompactFixed(point.total)}</div>
               </ChartTooltip>
             )
           }}
@@ -406,6 +388,26 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           isAnimationActive={false}
           activeDot={{ r: 4, strokeWidth: 0 }}
         />
+        {CURVE_MARKS.map(hours => (
+          <ReferenceDot
+            key={hours}
+            x={hours}
+            y={totalAfter(running, hours)}
+            r={4}
+            fill={COLOR.red}
+            stroke="var(--card)"
+            strokeWidth={2}
+            label={{
+              ...CHART_AXIS.tick,
+              value: formatCompactFixed(totalAfter(running, hours)),
+              position: 'top',
+              offset: 10,
+              fill: 'var(--foreground)',
+              fontSize: 12,
+              fontWeight: 500,
+            }}
+          />
+        ))}
       </AreaChart>
     </ResponsiveContainer>
   )
@@ -442,7 +444,7 @@ function DamagePotentialSectionInner(props: Props) {
         {SIDEBAR_HORIZONS.map(hours => (
           <BarRow
             key={hours}
-            label={horizonLabel(hours)}
+            label={hours ? `Next ${hours}h` : 'Now'}
             segments={[{ key: 'damage', value: totalAfter(total, hours), color: COLOR.red }]}
             total={final}
             value={<CompactNumber value={totalAfter(total, hours)} />}

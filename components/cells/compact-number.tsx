@@ -1,18 +1,9 @@
 import { EmptyDash } from '@/components/empty-dash'
+import { formatCompactFixed } from '@/lib/format'
 
 interface Props {
   value: number | null | undefined
 }
-
-/**
- * Compact number formatter ("1.2K", "85.0K", "1.5M") that always renders
- * one decimal so digits line up across rows.
- */
-const compactNumber = new Intl.NumberFormat('en', {
-  notation: 'compact',
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-})
 
 /**
  * Renders a compact number with the magnitude unit (K/M/B) muted and slotted
@@ -23,7 +14,7 @@ export function CompactNumber({ value }: Props) {
     return <EmptyDash />
   }
 
-  const text = compactNumber.format(value)
+  const text = formatCompactFixed(value)
   const match = text.match(/^([\d.,]+)([A-Z]+)$/i)
   if (!match) {
     return <>{text}</>
