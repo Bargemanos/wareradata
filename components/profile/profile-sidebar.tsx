@@ -120,7 +120,9 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
       {(user.health != null || user.hunger != null) && (
         <SidebarSection>
           <SectionHeading title="Vitals" />
-          <VitalRows health={user.health} hunger={user.hunger} />
+          <dl className="space-y-1.5">
+            <VitalRows health={user.health} hunger={user.hunger} />
+          </dl>
         </SidebarSection>
       )}
 

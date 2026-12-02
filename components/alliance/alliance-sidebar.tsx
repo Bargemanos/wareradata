@@ -45,7 +45,7 @@ export function AllianceSidebar({ alliance: a, citizenCount, strategicBonus }: P
         <Fact label="Founded">{a.createdAt && formatDate(a.createdAt)}</Fact>
       </SidebarIdentity>
 
-      <GroupCondition row={a} />
+      <GroupCondition row={a} title="Citizens" />
       <StrategicBonusSection bonus={strategicBonus} scope="alliance" />
     </DetailSidebar>
   )

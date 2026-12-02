@@ -1,4 +1,5 @@
 import type { Category } from '@/components/data-table/column-categories'
+import type { BuffMix } from '@/lib/rows'
 
 /**
  * The palette from globals.css, for inline styles and colour lists.
@@ -19,6 +20,27 @@ export const COLOR = {
  */
 export const WAR_COLOR = COLOR.red
 export const ECO_COLOR = COLOR.green
+
+/**
+ * A war share in percent as war and eco bar segments.
+ */
+export function leanSegments(warPct: number) {
+  return [
+    { key: 'war', value: warPct, color: WAR_COLOR },
+    { key: 'eco', value: 100 - warPct, color: ECO_COLOR },
+  ]
+}
+
+/**
+ * Members by buff status as bar segments: buffed, ready, debuffed.
+ */
+export function buffSegments(mix: BuffMix) {
+  return [
+    { key: 'buff', value: mix.buff, color: COLOR.green },
+    { key: 'ready', value: mix.ready, color: COLOR.grey },
+    { key: 'debuff', value: mix.debuff, color: COLOR.red },
+  ]
+}
 
 /**
  * Hue per category, shared by table tabs, headers and the detail pages' rank maps.

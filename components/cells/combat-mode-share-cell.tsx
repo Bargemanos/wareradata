@@ -4,7 +4,7 @@ import { Coins, Swords } from 'lucide-react'
 
 import { StackedBarCell } from '@/components/cells/stacked-bar-cell'
 import { TooltipHeading } from '@/components/cells/tooltip-ledger'
-import { ECO_COLOR, WAR_COLOR } from '@/components/colors'
+import { ECO_COLOR, leanSegments, WAR_COLOR } from '@/components/colors'
 import { EmptyDash } from '@/components/empty-dash'
 
 interface Props {
@@ -38,10 +38,7 @@ export function CombatModeShareCell({ avgWarShare, width = 84 }: Props) {
     <StackedBarCell
       width={width}
       tooltipClassName="w-48 px-3 py-2"
-      segments={[
-        { key: 'war', value: warPct, color: WAR_COLOR },
-        { key: 'eco', value: ecoPct, color: ECO_COLOR },
-      ]}
+      segments={leanSegments(warPct)}
     >
       <TooltipHeading label="Avg member lean" />
       <dl className="space-y-1.5">

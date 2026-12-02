@@ -66,7 +66,7 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
         </dl>
       </SidebarSection>
 
-      <GroupCondition row={c} />
+      <GroupCondition row={c} title="Citizens" />
       <StrategicBonusSection bonus={strategicBonus} scope="country" />
     </DetailSidebar>
   )
