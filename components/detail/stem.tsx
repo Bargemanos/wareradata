@@ -8,35 +8,25 @@ interface StemProps {
    */
   pct: number
   color: string
-
-  /**
-   * The end the stem grows from.
-   */
-  from?: 'left' | 'right'
-
-  /**
-   * A ringed dot at the stem's tip.
-   */
-  dot?: boolean
 }
 
 /**
  * A thin line fading in to a ringed dot, placed inside a relative track.
  */
-export function Stem({ pct, color, from = 'left', dot = true }: StemProps) {
+export function Stem({ pct, color }: StemProps) {
   return (
     <>
       {/* Brightens toward the dot and glows; a tinted start keeps it one continuous line. */}
       <div
         className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full opacity-85"
         style={{
-          [from]: 0,
+          left: 0,
           width: `${pct}%`,
-          background: `linear-gradient(to ${from === 'left' ? 'right' : 'left'}, color-mix(in oklch, ${color} 35%, transparent), ${color})`,
+          background: `linear-gradient(to right, color-mix(in oklch, ${color} 35%, transparent), ${color})`,
           filter: `drop-shadow(0 0 3px ${color})`,
         }}
       />
-      {dot && <StemDot at={from === 'left' ? pct : 100 - pct} color={color} />}
+      <StemDot at={pct} color={color} />
     </>
   )
 }

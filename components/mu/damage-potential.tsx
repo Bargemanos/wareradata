@@ -16,12 +16,12 @@ import { ChartTooltip } from '@/components/chart/chart-tooltip'
 import { CHART_AXIS, CHART_GRID } from '@/components/chart/styles'
 import { COLOR } from '@/components/colors'
 import { TableFrame } from '@/components/data-table/table-frame'
+import { BarRow } from '@/components/detail/bar-row'
 import { SidebarSection } from '@/components/detail/detail-sidebar'
 import { Kpi } from '@/components/detail/kpi'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { humanizeCode } from '@/components/factories/format'
 import { Panel } from '@/components/panel'
-import { StackedBar } from '@/components/stacked-bar'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -361,17 +361,15 @@ function DamagePotentialSectionInner(props: Props) {
           </span>
         )}
       />
-      <dl className="space-y-1.5 text-sm">
+      <dl className="space-y-1.5">
         {SIDEBAR_HORIZONS.map(hours => (
-          <div key={hours} className="flex items-center gap-3">
-            <dt className="text-muted-foreground w-16 shrink-0 whitespace-nowrap">{`Next ${hours}h`}</dt>
-            <StackedBar
-              className="bg-muted h-1.5 flex-1"
-              total={final}
-              segments={[{ key: 'damage', value: totalAfter(total, hours), color: COLOR.red }]}
-            />
-            <dd className="w-14 text-right tabular-nums"><CompactNumber value={totalAfter(total, hours)} /></dd>
-          </div>
+          <BarRow
+            key={hours}
+            label={`Next ${hours}h`}
+            segments={[{ key: 'damage', value: totalAfter(total, hours), color: COLOR.red }]}
+            total={final}
+            value={<CompactNumber value={totalAfter(total, hours)} />}
+          />
         ))}
       </dl>
     </SidebarSection>

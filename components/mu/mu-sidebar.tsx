@@ -60,7 +60,7 @@ export function MUSidebar({ mu, refresh, children }: Props) {
         <Fact label="Dormitories">{level(mu.dormitoriesLevel)}</Fact>
       </SidebarIdentity>
 
-      <GroupCondition row={mu} />
+      <GroupCondition row={mu} title="Members" />
       {children}
     </DetailSidebar>
   )

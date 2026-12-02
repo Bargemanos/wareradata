@@ -1,7 +1,7 @@
 import type { BuffMix } from '@/lib/rows'
 
 import { StackedBarCell } from '@/components/cells/stacked-bar-cell'
-import { COLOR } from '@/components/colors'
+import { buffSegments, COLOR } from '@/components/colors'
 import { EmptyDash } from '@/components/empty-dash'
 import { percentOf } from '@/lib/format'
 
@@ -48,11 +48,7 @@ export function BuffBar({ mix, width = 96 }: Props) {
     <StackedBarCell
       width={width}
       tooltipClassName="w-max"
-      segments={[
-        { key: 'buff', value: mix.buff, color: COLOR.green },
-        { key: 'ready', value: mix.ready, color: COLOR.grey },
-        { key: 'debuff', value: mix.debuff, color: COLOR.red },
-      ]}
+      segments={buffSegments(mix)}
     >
       <div className="flex flex-col gap-1">
         <BreakdownRow label="Buff" n={mix.buff} total={total} color={COLOR.green} />
