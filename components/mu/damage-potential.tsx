@@ -70,6 +70,11 @@ const HOURS = HORIZONS.at(-1)!
  */
 const MAX_BONUS = 135
 
+/**
+ * A typical battle's bonus, so a bare link starts from realistic numbers.
+ */
+const DEFAULT_BONUS = 50
+
 const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'No new pills', 'none': 'No pills' }
 
 /**
@@ -96,12 +101,12 @@ function useScenario(rules: FightRules): Scenario {
 
 function useScenarioState() {
   return useQueryStates({
-    bonus: parseAsInteger.withDefault(0),
+    bonus: parseAsInteger.withDefault(DEFAULT_BONUS),
     food: parseAsString.withDefault(''),
     ammo: parseAsString.withDefault('equipped'),
     pill: parseAsStringLiteral(PILL_PLANS).withDefault('max'),
     full: parseAsBoolean.withDefault(false),
-  }, { history: 'replace', scroll: false })
+  })
 }
 
 function usePotential({ members, rules, start }: Props) {
@@ -228,7 +233,7 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
           max={MAX_BONUS}
           value={q.bonus || ''}
           placeholder="0"
-          onChange={e => setQ({ bonus: Math.min(MAX_BONUS, Math.max(0, Number(e.target.value))) || null })}
+          onChange={e => setQ({ bonus: Math.min(MAX_BONUS, Math.max(0, Number(e.target.value))) })}
           className="w-24 tabular-nums"
         />
       </label>
@@ -237,19 +242,19 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
         label="Ammo"
         value={scenario.ammo}
         options={ammo}
-        onChange={v => setQ({ ammo: v === 'equipped' ? null : v })}
+        onChange={ammo => setQ({ ammo })}
       />
       <Choice
         label="Pills"
         value={scenario.pill}
         options={PILL_LABEL}
-        onChange={pill => setQ({ pill: pill === 'max' ? null : pill })}
+        onChange={pill => setQ({ pill })}
       />
       <Choice
         label="Health & hunger"
         value={scenario.full ? 'full' : 'now'}
         options={{ now: 'Current', full: 'All full' }}
-        onChange={v => setQ({ full: v === 'full' || null })}
+        onChange={v => setQ({ full: v === 'full' })}
       />
     </Panel>
   )
