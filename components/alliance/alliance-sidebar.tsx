@@ -7,7 +7,6 @@ import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail
 import { emblemRing } from '@/components/detail/emblem-ring'
 import { GroupCondition } from '@/components/detail/group-condition'
 import { StrategicBonusSection } from '@/components/detail/strategic-bonus-section'
-import { EmptyDash } from '@/components/empty-dash'
 import { formatDate, formatNumber } from '@/lib/format'
 import { schemeRgb } from '@/lib/warera/color-schemes'
 
@@ -38,16 +37,12 @@ export function AllianceSidebar({ alliance: a, citizenCount, strategicBonus }: P
         />
       )}
     >
-      <SidebarIdentity
-        name={a.name}
-        badges={a.developmentTier && <TierBadge tier={a.developmentTier} />}
-        kind="alliance"
-        id={a.id}
-      >
-        <Fact label="Leader">{a.leaderName ? <LeaderCell leader={a} /> : <EmptyDash />}</Fact>
+      <SidebarIdentity name={a.name} kind="alliance" id={a.id}>
+        <Fact label="Development tier"><TierBadge tier={a.developmentTier} /></Fact>
+        <Fact label="Leader">{a.leaderName && <LeaderCell leader={a} />}</Fact>
         <Fact label="Countries">{formatNumber(a.memberCount)}</Fact>
         <Fact label="Citizens">{formatNumber(citizenCount)}</Fact>
-        <Fact label="Founded">{a.createdAt ? formatDate(a.createdAt) : <EmptyDash />}</Fact>
+        <Fact label="Founded">{a.createdAt && formatDate(a.createdAt)}</Fact>
       </SidebarIdentity>
 
       <GroupCondition row={a} />

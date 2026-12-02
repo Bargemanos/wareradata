@@ -9,7 +9,6 @@ import { LeaderCell } from '@/components/cells/leader-cell'
 import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail-sidebar'
 import { emblemRing } from '@/components/detail/emblem-ring'
 import { GroupCondition } from '@/components/detail/group-condition'
-import { EmptyDash } from '@/components/empty-dash'
 import { formatDate, formatNumber } from '@/lib/format'
 
 /**
@@ -26,10 +25,10 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
     >
       <SidebarIdentity
         name={mu.name}
-        badges={mu.damageTier && <TierBadge tier={mu.damageTier} />}
         kind="mu"
         id={mu.id}
       >
+        <Fact label="Damage tier"><TierBadge tier={mu.damageTier} /></Fact>
         <Fact label="Type"><MuTypeBadge type={mu.type} /></Fact>
         {mu.sponsorCountryId && (
           <Fact label="Sponsor">
@@ -44,11 +43,11 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
         <Fact label="Country">
           <CountryCell countryCode={mu.countryCode} countryName={mu.countryName} countryId={mu.countryId} />
         </Fact>
-        <Fact label="Region">{mu.regionName ?? <EmptyDash />}</Fact>
-        <Fact label="Leader">{mu.leaderName ? <LeaderCell leader={mu} /> : <EmptyDash />}</Fact>
+        <Fact label="Region">{mu.regionName}</Fact>
+        <Fact label="Leader">{mu.leaderName && <LeaderCell leader={mu} />}</Fact>
         <Fact label="Members">{formatNumber(mu.memberCount)}</Fact>
-        <Fact label="Headquarters"><Level value={mu.headquartersLevel} /></Fact>
-        <Fact label="Dormitories"><Level value={mu.dormitoriesLevel} /></Fact>
+        <Fact label="Headquarters">{level(mu.headquartersLevel)}</Fact>
+        <Fact label="Dormitories">{level(mu.dormitoriesLevel)}</Fact>
       </SidebarIdentity>
 
       <GroupCondition row={mu} />
@@ -56,6 +55,6 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
   )
 }
 
-function Level({ value }: { value: number | null }) {
-  return value == null ? <EmptyDash /> : `Level ${value}`
+function level(value: number | null) {
+  return value != null && `Level ${value}`
 }
