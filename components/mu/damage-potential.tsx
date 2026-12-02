@@ -251,7 +251,7 @@ function HowItWorks({ inactiveDays }: { inactiveDays: number }) {
         <p className="mb-2 font-medium">How it's worked out</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           <dt className="text-muted-foreground">Members</dt>
-          <dd>{`Those seen in the last ${inactiveDays} days, unless you untick them in the table`}</dd>
+          <dd>{`Those seen in the last ${inactiveDays} days`}</dd>
           <dt className="text-muted-foreground">Start</dt>
           <dd>Health and hunger at their last refresh plus the regen since, or all full</dd>
           <dt className="text-muted-foreground">Refills</dt>
