@@ -1,5 +1,5 @@
 import type { CombatMode } from '@/lib/skills/classify'
-import type { CaseRarityCounts, RankingTier } from '@/lib/warera/api'
+import type { CaseRarityCounts, MU, RankingTier } from '@/lib/warera/api'
 
 /**
  * Where a row's points come from, each source ranked on its own.
@@ -550,6 +550,8 @@ export interface StrategicBonusRow {
   skills: { skill: string, value: number }[]
 }
 
+export type MuType = NonNullable<MU['type']> | 'paramilitary'
+
 /**
  * Projected MU (military unit) row used by /mus and /api/mus.
  */
@@ -593,6 +595,11 @@ export interface MURow extends
   reputationRank: number | null
   terrain: number | null
   terrainRank: number | null
+  type: MuType
+  typeLockedUntil: string | null
+  sponsorCountryCode: string | null
+  sponsorCountryId: string | null
+  sponsorCountryName: string | null
   wealthRank: number | null
   wealth: number | null
 }

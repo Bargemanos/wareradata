@@ -41,6 +41,21 @@ export type MU = Omit<MuListItem, 'rankings'> & {
   rankings?: MuRankingsOptional & { muReputation?: RankingValueTier }
 
   /**
+   * Absent on the default type (paramilitary).
+   */
+  type?: 'stateArmy' | 'privateMercenary'
+
+  /**
+   * Set for a while after the MU picks a type.
+   */
+  typeLockedUntil?: string
+
+  /**
+   * Only on state armies.
+   */
+  sponsorCountry?: string
+
+  /**
    * Not from the API: stamped by the scraper at capture time, and updated by an
    * on-demand member refresh, so the UI can show how fresh an MU's data is.
    */

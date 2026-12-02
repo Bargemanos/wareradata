@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { MURow } from '@/lib/rows'
 
 import { Avatar } from '@/components/avatar'
+import { MuTypeBadge } from '@/components/badges/mu-type-badge'
 import { TierBadge } from '@/components/badges/tier-badge'
 import { CountryCell } from '@/components/cells/country-cell'
 import { LeaderCell } from '@/components/cells/leader-cell'
@@ -9,7 +10,7 @@ import { DetailSidebar, Fact, SidebarIdentity } from '@/components/detail/detail
 import { emblemRing } from '@/components/detail/emblem-ring'
 import { GroupCondition } from '@/components/detail/group-condition'
 import { EmptyDash } from '@/components/empty-dash'
-import { formatNumber } from '@/lib/format'
+import { formatDate, formatNumber } from '@/lib/format'
 
 /**
  * The MU page's left column: who the MU is, then its members' condition.
@@ -29,6 +30,17 @@ export function MUSidebar({ mu, refresh }: { mu: MURow, refresh: ReactNode }) {
         kind="mu"
         id={mu.id}
       >
+        <Fact label="Type"><MuTypeBadge type={mu.type} /></Fact>
+        {mu.sponsorCountryId && (
+          <Fact label="Sponsor">
+            <CountryCell
+              countryCode={mu.sponsorCountryCode}
+              countryName={mu.sponsorCountryName}
+              countryId={mu.sponsorCountryId}
+            />
+          </Fact>
+        )}
+        {mu.typeLockedUntil && <Fact label="Type locked until">{formatDate(mu.typeLockedUntil)}</Fact>}
         <Fact label="Country">
           <CountryCell countryCode={mu.countryCode} countryName={mu.countryName} countryId={mu.countryId} />
         </Fact>

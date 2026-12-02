@@ -25,11 +25,12 @@ export function MUsTable({ initial, ...scope }: EntityTableProps<MURow>) {
             { q: 'oranje', desc: 'Search any field' },
             { q: 'country:nl', desc: 'Field match' },
             { q: '-region:limburg', desc: 'Exclude with -' },
+            { q: 'type:stateArmy', desc: 'MU type (stateArmy, privateMercenary, paramilitary)' },
             { q: 'members:[10 TO 50]', desc: 'Numeric range' },
             { q: 'damage:>1000000', desc: 'Comparators' },
             { q: 'country:nl AND members:>20', desc: 'Combine with AND/OR' },
           ]}
-          fieldsList="name, country, members, points, damage, weeklyDamage, health, hunger, wealth, memberWealth, companies, stockpile, items, cash, equipment, weapons, cases, luck, and more."
+          fieldsList="name, country, type, members, points, damage, weeklyDamage, health, hunger, wealth, memberWealth, companies, stockpile, items, cash, equipment, weapons, cases, luck, and more."
         />
       )}
     />
