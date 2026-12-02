@@ -22,6 +22,7 @@ import { SidebarSection } from '@/components/detail/detail-sidebar'
 import { Kpi } from '@/components/detail/kpi'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { humanizeCode } from '@/components/factories/format'
+import { InfoPopover } from '@/components/info-popover'
 import { Panel } from '@/components/panel'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -202,20 +203,31 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 }
 
 /**
- * The model in plain words, under the chart.
+ * The model in one line under the chart, with the details behind an info icon.
  */
 function HowItWorks({ inactive }: { inactive: Inactive }) {
   return (
-    <p className="text-muted-foreground text-xs">
-      <span className="text-foreground font-medium">How it's worked out. </span>
-      {`For each member seen in the last ${inactive.days} days, we take their skills and equipped gear and their `
-        + 'health and hunger: their last refresh plus the regen since, or full if you pick All full. They hit with '
-        + 'all of it right away, then with their regen as it comes in, eating a food per hunger point and asking the '
-        + `MU for help every ${HELP_EVERY_HOURS}h. Each hit does their average damage, misses and crits included, `
-        + 'with their ammo and your battle bonus; pills raise or lower it while they last. Armor and dodge make a hit '
-        + 'cost less health. It assumes nobody holds back, so treat it as an upper bound.'}
-      {inactive.members > 0 && ` ${plural(inactive.members, 'member')} not seen for longer are left out.`}
-    </p>
+    <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+      An upper bound: every member hits with all they have, then with their regen as it comes in.
+      <InfoPopover label="How it's worked out" contentClassName="w-96">
+        <p className="mb-2 font-medium">How it's worked out</p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <dt className="text-muted-foreground">Members</dt>
+          <dd>
+            {`Seen in the last ${inactive.days} days`}
+            {inactive.members > 0 && `; ${plural(inactive.members, 'member')} left out`}
+          </dd>
+          <dt className="text-muted-foreground">Start</dt>
+          <dd>Health and hunger at their last refresh plus the regen since, or all full</dd>
+          <dt className="text-muted-foreground">Refills</dt>
+          <dd>{`Regen as it comes in, a food per hunger point, MU help every ${HELP_EVERY_HOURS}h`}</dd>
+          <dt className="text-muted-foreground">Per hit</dt>
+          <dd>Average damage from skills, gear, ammo and your bonus, with misses and crits; pills raise or lower it</dd>
+          <dt className="text-muted-foreground">Health cost</dt>
+          <dd>Lower with armor and dodge</dd>
+        </dl>
+      </InfoPopover>
+    </div>
   )
 }
 
