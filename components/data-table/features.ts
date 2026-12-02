@@ -102,11 +102,3 @@ export const dataTableFeatures = tableFeatures({
 export type DataTableFeatures = typeof dataTableFeatures
 
 export type ColumnDef<TData extends RowData> = TanstackColumnDef<DataTableFeatures, TData>
-
-/**
- * A column's filter editor, from its TanStack `filterFn`: checkboxes for a
- * value set, min/max for a number range, or none.
- */
-export function filterKind(def: { filterFn?: unknown }): 'select' | 'range' | null {
-  return def.filterFn === 'arrIncludesSome' ? 'select' : def.filterFn === 'inNumberRange' ? 'range' : null
-}

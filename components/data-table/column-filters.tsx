@@ -6,7 +6,7 @@ import type { DataTableFeatures } from './features'
 
 import type { NumberRange } from '@/lib/column-filters'
 
-import { ArrowLeft, Check, ChevronDown, ListFilter, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ListFilter, X } from 'lucide-react'
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -14,12 +14,11 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SearchInput } from '@/components/ui/search-input'
 import { formatNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { CategoryIcon } from './category-icon'
 
-import { CATEGORIES, CATEGORY_META, columnCategory } from './column-categories'
-import { columnLabel } from './column-views'
-import { filterKind } from './features'
+import { columnCategory, groupByCategory } from './column-categories'
+import { columnLabel, filterKind, matchesQuery } from './column-views'
+import { MenuCategoryLabel, MenuEmpty, MenuItem, MenuSeparator } from './menu-items'
 
 type FilterColumn<TData extends RowData> = Column<DataTableFeatures, TData>
 type DataTableInstance<TData extends RowData> = Table<DataTableFeatures, TData>
@@ -34,8 +33,6 @@ interface EditorProps<TData extends RowData> {
  */
 const SEARCHABLE_OPTIONS = 10
 
-const ROW = 'hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm'
-
 function isSelect<TData extends RowData>(column: FilterColumn<TData>): boolean {
   return filterKind(column.columnDef) === 'select'
 }
@@ -45,10 +42,6 @@ function isSelect<TData extends RowData>(column: FilterColumn<TData>): boolean {
  */
 function filterableColumns<TData extends RowData>(table: DataTableInstance<TData>): FilterColumn<TData>[] {
   return table.getAllLeafColumns().filter(c => c.getCanFilter() && filterKind(c.columnDef) !== null)
-}
-
-function matches(text: string, query: string): boolean {
-  return text.toLowerCase().includes(query.trim().toLowerCase())
 }
 
 /**
@@ -79,7 +72,7 @@ function SelectEditor<TData extends RowData>({ column }: { column: FilterColumn<
   const [query, setQuery] = useState('')
   const options = column.columnDef.meta?.filterOptions ?? []
   const selected = (column.getFilterValue() as string[] | undefined) ?? []
-  const shown = options.filter(o => matches(o.text, query))
+  const shown = options.filter(o => matchesQuery(o.text, query))
   const toggle = (value: string) => {
     const next = selected.includes(value) ? selected.filter(v => v !== value) : [...selected, value]
     column.setFilterValue(next.length ? next : undefined)
@@ -97,12 +90,9 @@ function SelectEditor<TData extends RowData>({ column }: { column: FilterColumn<
         />
       )}
       {shown.map(o => (
-        <button key={o.value} type="button" className={ROW} onClick={() => toggle(o.value)}>
-          <span className="flex size-4 shrink-0 items-center justify-center">
-            {selected.includes(o.value) && <Check className="size-3.5" />}
-          </span>
+        <MenuItem key={o.value} checked={selected.includes(o.value)} onClick={() => toggle(o.value)}>
           {o.label}
-        </button>
+        </MenuItem>
       ))}
     </div>
   )
@@ -169,7 +159,7 @@ export function AddFilterMenu<TData extends RowData>({ table }: { table: DataTab
   const [picked, setPicked] = useState<FilterColumn<TData> | null>(null)
   const [query, setQuery] = useState('')
   const filterable = filterableColumns(table)
-  const columns = filterable.filter(c => !c.getIsFiltered() && matches(columnLabel(c.columnDef), query))
+  const columns = filterable.filter(c => !c.getIsFiltered() && matchesQuery(columnLabel(c.columnDef), query))
   if (!filterable.length) {
     return null
   }
@@ -191,11 +181,11 @@ export function AddFilterMenu<TData extends RowData>({ table }: { table: DataTab
         {picked
           ? (
               <>
-                <button type="button" onClick={() => setPicked(null)} className={cn(ROW, 'font-medium')}>
+                <MenuItem onClick={() => setPicked(null)} className="font-medium">
                   <ArrowLeft className="text-muted-foreground size-4" />
                   {columnLabel(picked.columnDef)}
-                </button>
-                <div className="bg-border -mx-1 my-1 h-px" />
+                </MenuItem>
+                <MenuSeparator />
                 <FilterEditor column={picked} table={table} />
               </>
             )
@@ -214,24 +204,17 @@ export function AddFilterMenu<TData extends RowData>({ table }: { table: DataTab
                   aria-label="Search columns"
                   className="mb-1"
                 />
-                {CATEGORIES.map((category) => {
-                  const cols = columns.filter(c => columnCategory(c.columnDef) === category)
-
-                  return cols.length > 0 && (
-                    <div key={category}>
-                      <p className="text-muted-foreground flex items-center gap-1.5 px-2 pt-1.5 pb-1 text-xs">
-                        <CategoryIcon category={category} />
-                        {CATEGORY_META[category].label}
-                      </p>
-                      {cols.map(c => (
-                        <button key={c.id} type="button" className={cn(ROW, 'pl-7')} onClick={() => setPicked(c)}>
-                          {columnLabel(c.columnDef)}
-                        </button>
-                      ))}
-                    </div>
-                  )
-                })}
-                {columns.length === 0 && <p className="text-muted-foreground px-2 py-1.5 text-sm">No columns match.</p>}
+                {groupByCategory(columns).map(([category, cols]) => (
+                  <div key={category}>
+                    <MenuCategoryLabel category={category} />
+                    {cols.map(c => (
+                      <MenuItem key={c.id} inset onClick={() => setPicked(c)}>
+                        {columnLabel(c.columnDef)}
+                      </MenuItem>
+                    ))}
+                  </div>
+                ))}
+                {columns.length === 0 && <MenuEmpty />}
               </>
             )}
       </PopoverContent>

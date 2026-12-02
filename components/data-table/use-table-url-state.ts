@@ -2,7 +2,9 @@
 
 import type { ColumnFiltersState, ColumnSort, OnChangeFn, SortingState, Updater } from '@tanstack/react-table'
 
+import type { ColumnFilter } from '@/lib/column-filters'
 import { parseAsInteger, parseAsString, parseAsStringEnum, useQueryState, useQueryStates } from 'nuqs'
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { parseColumnFilters, serializeColumnFilters } from '@/lib/column-filters'
@@ -35,6 +37,12 @@ interface Args<V extends string> {
    * Default sort per view tab, replacing `initialSort` while that tab is open.
    */
   viewSorts?: Partial<Record<string, ColumnSort>>
+
+  /**
+   * Ids of the filterable columns. Filters on other ids (a hand-edited or
+   * shared URL) are dropped, since they would hide every row without a chip.
+   */
+  filterIds?: readonly string[]
 }
 
 interface State<V extends string> {
@@ -52,7 +60,7 @@ interface State<V extends string> {
   /**
    * Debounced column filters, serialized — drives the fetch.
    */
-  f: string
+  columnFilterQuery: string
 
   /**
    * Snappy column filters — drive the table state and filter controls.
@@ -93,10 +101,14 @@ export function useTableUrlState<V extends string>({
   defaultPageSize,
   views = [],
   viewSorts,
+  filterIds = [],
 }: Args<V>): State<V> {
   const [q, filterInput, setFilterInput] = useDebouncedParam('q')
   const [f, filtersInput, setFiltersInput] = useDebouncedParam('f')
-  const columnFilters = useMemo(() => parseColumnFilters(filtersInput), [filtersInput])
+  // Joined, so the memo holds while the caller rebuilds the array each render.
+  const filterIdList = filterIds.join(',')
+  const columnFilterQuery = serializeColumnFilters(knownFilters(f, filterIdList))
+  const columnFilters = useMemo(() => knownFilters(filtersInput, filterIdList), [filtersInput, filterIdList])
   const setColumnFilters = useCallback(
     (updater: Updater<ColumnFiltersState>) => {
       const next = typeof updater === 'function' ? updater(columnFilters) : updater
@@ -169,7 +181,7 @@ export function useTableUrlState<V extends string>({
 
   // Any change to sort, filter or page size snaps back to page 1 — keeps URLs
   // sensible (a page index into a now-different set is rarely useful).
-  const resetKey = `${sortParam}:${dirParam}|${q}|${f}|${pageSize}`
+  const resetKey = `${sortParam}:${dirParam}|${q}|${columnFilterQuery}|${pageSize}`
   const lastResetKeyRef = useRef(resetKey)
   if (lastResetKeyRef.current !== resetKey) {
     lastResetKeyRef.current = resetKey
@@ -181,7 +193,7 @@ export function useTableUrlState<V extends string>({
   const isAtInitialState
     = pageIndex === 0
       && q === ''
-      && f === ''
+      && columnFilterQuery === ''
       && sortParam === initialSort.id
       && dirParam === sortDir(initialSort)
       && pageSize === defaultPageSize
@@ -190,7 +202,7 @@ export function useTableUrlState<V extends string>({
     q,
     filterInput,
     setFilterInput,
-    f,
+    columnFilterQuery,
     columnFilters,
     setColumnFilters,
     sorting,
@@ -243,6 +255,12 @@ function useDebouncedParam(key: string): [string, string, (value: string) => voi
   }, [input, param, setParam])
 
   return [param, input, setInput]
+}
+
+function knownFilters(text: string, filterIdList: string): ColumnFilter[] {
+  const ids = filterIdList.split(',')
+
+  return parseColumnFilters(text).filter(cf => ids.includes(cf.id))
 }
 
 function sortDir(sort: ColumnSort): 'asc' | 'desc' {

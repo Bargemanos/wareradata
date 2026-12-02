@@ -84,6 +84,15 @@ export function columnCategory(column: { meta?: DataColumnMeta }): Category {
 }
 
 /**
+ * Columns split by category, in {@link CATEGORIES} order, leaving out empty ones.
+ */
+export function groupByCategory<C extends { columnDef: { meta?: DataColumnMeta } }>(columns: C[]): [Category, C[]][] {
+  return CATEGORIES
+    .map(category => [category, columns.filter(c => columnCategory(c.columnDef) === category)] as [Category, C[]])
+    .filter(([, cols]) => cols.length > 0)
+}
+
+/**
  * Assembles a table's columns from category groups in {@link CATEGORIES} order,
  * so the table and the Columns menu always agree.
  */
