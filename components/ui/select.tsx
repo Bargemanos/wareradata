@@ -9,7 +9,7 @@ import { FIELD_CLASS } from '@/components/ui/field'
 import { cn } from '@/lib/utils'
 
 /**
- * Modal selects lock page scroll, which hides the scrollbar.
+ * Keeps the page scrollable while open, so its scrollbar stays visible.
  */
 function Select<Value, Multiple extends boolean | undefined = false>({
   modal = false,
@@ -75,7 +75,7 @@ function SelectContent({
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
-        // Aligning over the trigger also locks page scroll.
+        // Aligning over the trigger would lock page scroll.
         alignItemWithTrigger={false}
         className="isolate z-50"
       >
