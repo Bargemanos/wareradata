@@ -5,8 +5,7 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { cn } from '@/lib/utils'
 
 /**
- * Not modal: a modal menu locks page scroll, which hides the page scrollbar
- * while it is open.
+ * Modal menus lock page scroll, which hides the scrollbar.
  */
 function DropdownMenu({ modal = false, ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" modal={modal} {...props} />
