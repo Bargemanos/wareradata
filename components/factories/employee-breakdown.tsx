@@ -13,67 +13,70 @@ import { goldSigned, humanizeCode, netClass } from './format'
  * each stat comes from, the bonus and happiness reasons, specialization, tool and
  * the money behind Net/day.
  */
-export function EmployeeBreakdown({ e, factory }: { e: LedgerEmployee, factory?: ReactNode }) {
-  const wageRate = formatNumber(e.wagePerHour)
+export function EmployeeBreakdown({ employee, factory }: { employee: LedgerEmployee, factory?: ReactNode }) {
+  const wageRate = formatNumber(employee.wagePerHour)
 
   return (
     <div className="w-64 space-y-2.5">
       <div>
-        <div className="text-sm font-medium">{e.name}</div>
+        <div className="text-sm font-medium">{employee.name}</div>
         <div className="text-neutral-400">
-          {factory && <>{factory} · </>}{e.age}y · retires in {e.retireInDays}d
+          {factory && <>{factory} · </>}{employee.age}y · retires in {employee.retireInDays}d
         </div>
       </div>
 
       <TooltipSection title="Stats (base + trained + traits)">
-        {STAT_NAMES.map((s) => {
-          const d = e.stats[s]
-          const extras = d.contributions
-            .map(c => `${humanizeCode(c.code)} ${signed(c.delta, c.percent ? '%' : '')}`)
+        {STAT_NAMES.map((stat) => {
+          const detail = employee.stats[stat]
+          const extras = detail.contributions
+            .map(({ code, delta, percent }) => `${humanizeCode(code)} ${signed(delta, percent ? '%' : '')}`)
             .join(', ')
 
           return (
-            <TooltipRow key={s} label={humanizeCode(s)}>
-              {d.base} + {d.trained}{extras && <span className="text-neutral-400"> · {extras}</span>} = <b>{d.total}</b>
+            <TooltipRow key={stat} label={humanizeCode(stat)}>
+              {detail.base} + {detail.trained}
+              {extras && <span className="text-neutral-400"> · {extras}</span>}
+              {' = '}
+              <b>{detail.total}</b>
             </TooltipRow>
           )
         })}
-        <TooltipRow label="Potential">{e.potential} / {e.potentialMax}</TooltipRow>
+        <TooltipRow label="Potential">{employee.potential} / {employee.potentialMax}</TooltipRow>
       </TooltipSection>
 
-      <TooltipSection title={`Production bonus +${e.bonusPct}%`}>
-        {e.bonusSources.map(b => (
-          <TooltipRow key={b.source} label={humanizeCode(b.source)}>+{b.percent}%</TooltipRow>
+      <TooltipSection title={`Production bonus +${employee.bonusPct}%`}>
+        {employee.bonusSources.map(bonus => (
+          <TooltipRow key={bonus.source} label={humanizeCode(bonus.source)}>+{bonus.percent}%</TooltipRow>
         ))}
       </TooltipSection>
 
-      <TooltipSection title={`Happiness ${e.happiness}`}>
-        {e.happinessReasons.map((h, i) => (
-          // Reasons can repeat (e.g. two care boosts), so the index keeps keys unique.
+      <TooltipSection title={`Happiness ${employee.happiness}`}>
+        {employee.happinessReasons.map((reason, index) => (
+          // Reasons can repeat (employee.g. two care boosts), so the index keeps keys unique.
           // eslint-disable-next-line react/no-array-index-key
-          <TooltipRow key={`${h.label}-${i}`} label={humanizeCode(h.label)}>
-            <span className={netClass(h.delta)}>{signed(h.delta)}</span>
+          <TooltipRow key={`${reason.label}-${index}`} label={humanizeCode(reason.label)}>
+            <span className={netClass(reason.delta)}>{signed(reason.delta)}</span>
           </TooltipRow>
         ))}
       </TooltipSection>
 
-      {(e.specBest || e.tool) && (
+      {(employee.specBest || employee.tool) && (
         <TooltipSection title="Specialization & tool">
-          {e.specBest && (
+          {employee.specBest && (
             <TooltipRow label="Specialization">
-              {e.specHere} here
-              {e.specBest.level > e.specHere && (
+              {employee.specHere} here
+              {employee.specBest.level > employee.specHere && (
                 <span className="text-neutral-400">
                   {' · best '}
-                  <ItemIcon code={e.specBest.itemCode} small />
-                  {` ${e.specBest.level}`}
+                  <ItemIcon code={employee.specBest.itemCode} small />
+                  {` ${employee.specBest.level}`}
                 </span>
               )}
             </TooltipRow>
           )}
-          {e.tool && (
+          {employee.tool && (
             <TooltipRow label="Tool">
-              {humanizeCode(e.tool.code)} +{e.tool.bonusPct}% · {Math.round(e.tool.durabilityPct)}%
+              {humanizeCode(employee.tool.code)} +{employee.tool.bonusPct}% · {Math.round(employee.tool.durabilityPct)}%
             </TooltipRow>
           )}
         </TooltipSection>
@@ -81,20 +84,20 @@ export function EmployeeBreakdown({ e, factory }: { e: LedgerEmployee, factory?:
 
       <TooltipSection title="Per day">
         <TooltipRow label="Revenue">
-          <span className="text-green">{goldSigned(e.revenuePerDay)}</span>
+          <span className="text-green">{goldSigned(employee.revenuePerDay)}</span>
         </TooltipRow>
-        {e.inputCostPerDay >= 0.05 && (
+        {employee.inputCostPerDay >= 0.05 && (
           <TooltipRow label="Inputs">
-            <span className="text-red">{goldSigned(-e.inputCostPerDay)}</span>
+            <span className="text-red">{goldSigned(-employee.inputCostPerDay)}</span>
           </TooltipRow>
         )}
         <TooltipRow
-          label={<>Wage <span className="text-neutral-500">({wageRate}/h, asks {e.wageExpectation})</span></>}
+          label={<>Wage <span className="text-neutral-500">({wageRate}/h, asks {employee.wageExpectation})</span></>}
         >
-          <span className="text-red">{goldSigned(-e.wagePerDay)}</span>
+          <span className="text-red">{goldSigned(-employee.wagePerDay)}</span>
         </TooltipRow>
         <TooltipRow label="Net" className="mt-0.5 border-t border-white/20 pt-0.5 font-medium">
-          <span className={netClass(e.netPerDay)}>{goldSigned(e.netPerDay)}</span>
+          <span className={netClass(employee.netPerDay)}>{goldSigned(employee.netPerDay)}</span>
         </TooltipRow>
       </TooltipSection>
     </div>

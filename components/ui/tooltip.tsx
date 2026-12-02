@@ -16,6 +16,13 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
+/**
+ * The dark surface every tooltip sits on, shared with chart hovers. `dark` so
+ * content inside picks the dark palette that suits it.
+ */
+const TOOLTIP_SURFACE
+  = 'dark border border-white/25 bg-gradient-to-b from-neutral-800 to-neutral-900 text-neutral-50 rounded-md px-3 py-2 text-xs shadow-md'
+
 function TooltipContent({
   className,
   side = 'top',
@@ -37,11 +44,7 @@ function TooltipContent({
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
-          // `dark` so content inside picks the dark palette that suits this surface.
-          className={cn(
-            'dark border border-white/25 bg-gradient-to-b from-neutral-800 to-neutral-900 text-neutral-50 z-50 rounded-md px-3 py-2 text-xs shadow-md',
-            className,
-          )}
+          className={cn(TOOLTIP_SURFACE, 'z-50', className)}
           {...props}
         >
           {children}
@@ -51,4 +54,4 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }
+export { Tooltip, TOOLTIP_SURFACE, TooltipContent, TooltipProvider, TooltipTrigger }

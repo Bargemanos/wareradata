@@ -287,7 +287,7 @@ export function FactoryRoster({ rows, totals, open, onToggle }: Props) {
               {e.name}
             </TooltipTrigger>
             <TooltipContent side="right" className="max-w-none">
-              <EmployeeBreakdown e={e} />
+              <EmployeeBreakdown employee={e} />
             </TooltipContent>
           </Tooltip>
           <span className="text-muted-foreground block text-xs">
