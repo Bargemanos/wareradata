@@ -72,6 +72,20 @@ export function formatCompact(n: number | null | undefined): string {
   return n == null ? EMPTY : compact.format(n)
 }
 
+const compactFixed = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/**
+ * Compact with always one decimal ("19.0M"), so numbers side by side line up
+ * and read alike.
+ */
+export function formatCompactFixed(n: number): string {
+  return compactFixed.format(n)
+}
+
 const COMPACT_SUFFIX: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, t: 1e12 }
 
 /**

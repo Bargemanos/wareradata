@@ -109,26 +109,23 @@ export default async function MUDetailPage({ params }: PageProps) {
 }
 
 /**
- * The active members with their fight stats, for the damage potential. Members
- * the game counts as inactive are left out: their full bars would inflate it.
+ * The members with their fight stats, for the damage potential. Members the
+ * game counts as inactive come along flagged, and are left out of the totals:
+ * their full bars would inflate them.
  */
 async function damagePotential(rows: UserRow[]) {
   const { fighters, fightRules, gameConfig } = await getSnapshot()
   const inactiveDays = gameConfig.user?.isInactiveAfterDays ?? 3
-  const active = rows.filter(member => !isOlderThan(member.lastConnectionAt, inactiveDays * DAY_MS))
-  const members = active.flatMap((member) => {
+  const members = rows.flatMap((member) => {
     const fighter = fighters.get(member.id)
-    const { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt } = member
-    const user = { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt }
+    const { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt, lastConnectionAt } = member
+    const user = { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt, lastConnectionAt }
+    const active = !isOlderThan(lastConnectionAt, inactiveDays * DAY_MS)
 
-    return fighter ? [{ fighter, user }] : []
+    return fighter ? [{ fighter, user, active }] : []
   })
 
-  return {
-    members,
-    rules: fightRules,
-    inactive: { members: rows.length - active.length, days: inactiveDays },
-  }
+  return { members, rules: fightRules, inactiveDays }
 }
 
 /**
