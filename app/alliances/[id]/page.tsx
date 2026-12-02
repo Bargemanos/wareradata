@@ -11,6 +11,7 @@ import { cache } from 'react'
 import { AllianceSidebar } from '@/components/alliance/alliance-sidebar'
 import { DetailLayout } from '@/components/detail/detail-sidebar'
 import { MembersSection } from '@/components/detail/members-section'
+import { peersOf } from '@/components/detail/rank-map/peers'
 import {
   decimalRankRow,
   GROUP_COLOR,
@@ -90,10 +91,7 @@ export default async function AllianceDetailPage({ params }: PageProps) {
         total={alliances.length}
         unit="alliances"
         groups={rankGroups(a)}
-        peers={{
-          selfId: a.id,
-          all: alliances.map(p => ({ id: p.id, name: p.name, code: null, groups: rankGroups(p) })),
-        }}
+        peers={peersOf(a, alliances, rankGroups)}
         baseFilter={citizensFilter}
         extraTab={{ id: 'countries', label: 'Countries', icon: <Flag />, content: <MembersTable alliance={a} /> }}
       />

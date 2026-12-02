@@ -16,9 +16,25 @@ export interface Peers {
   all: { id: string, name: string, code: string | null, groups: RankMapGroup[] }[]
 }
 
-interface Homed {
+interface Named {
   id: string
   name: string
+}
+
+/**
+ * `self` and the rows to compare it with, each with its rank groups and the
+ * country its flag shows.
+ */
+export function peersOf<T extends Named>(
+  self: T,
+  rows: T[],
+  groups: (row: T) => RankMapGroup[],
+  code: (row: T) => string | null = () => null,
+): Peers {
+  return { selfId: self.id, all: rows.map(o => ({ id: o.id, name: o.name, code: code(o), groups: groups(o) })) }
+}
+
+interface Homed extends Named {
   countryCode: string | null
   countryName: string | null
 }
@@ -28,12 +44,15 @@ interface Homed {
  * MUs); all of them when it has none.
  */
 export function countryPeers<T extends Homed>(self: T, all: T[], groups: (row: T) => RankMapGroup[]): Peers {
-  const home = self.countryCode == null ? all : all.filter(o => o.countryCode === self.countryCode)
+  if (self.countryCode == null) {
+    return peersOf(self, all, groups, o => o.countryCode)
+  }
+
+  const home = all.filter(o => o.countryCode === self.countryCode)
 
   return {
-    selfId: self.id,
-    scope: self.countryCode == null || !self.countryName ? undefined : `in ${self.countryName}`,
-    all: home.map(o => ({ id: o.id, name: o.name, code: o.countryCode, groups: groups(o) })),
+    ...peersOf(self, home, groups, o => o.countryCode),
+    scope: self.countryName ? `in ${self.countryName}` : undefined,
   }
 }
 
@@ -79,6 +98,7 @@ export function peerRows({ selfId, all }: Peers, groups: RankMapGroup[]) {
       const key = rowKey(g, r)
       const own = r.rank != null && r.value != null && r.value !== 0 ? r.value : null
       const others = values.get(key) ?? []
+      // Ties share a rank: one past how many are ahead.
       const scores = [...others.map(p => p.value), ...(own == null ? [] : [own])]
       const rankOf = (value: number) => 1 + scores.filter(v => v > value).length
       const best = Math.max(0, ...others.map(p => p.value))
@@ -113,8 +133,7 @@ export interface PeerRow {
 
 /**
  * The peers in one half percent of a value track, named by the best of
- * them (an index into the rank map's peer list). A tuple, as a big set ships
- * thousands of them.
+ * them (an index into the rank map's peer list).
  */
 export type PeerTick = [at: number, peer: number, rank: number, count: number]
 
@@ -125,8 +144,8 @@ export interface PeerValue {
 }
 
 /**
- * Peers per half percent of the value track, so a big set stays under two
- * hundred ticks that each still name someone.
+ * Peers per half percent of the value track, so peers too close to tell apart
+ * share one tick, named by the best of them.
  */
 export function peerTicks(values: PeerValue[], max: number): PeerTick[] {
   const ticks = new Map<number, PeerTick>()
