@@ -119,11 +119,11 @@ export function BattleSidebar({ battle: b, detail }: { battle: BattleRow, detail
             : <span>Ended <RelativeTime iso={b.endedAt} /></span>}
         </Fact>
         <Fact label="Region">
-          {b.regionName ? <RegionLink id={b.regionId} name={b.regionName} className="truncate" /> : <EmptyDash />}
+          {b.regionName && <RegionLink id={b.regionId} name={b.regionName} className="truncate" />}
         </Fact>
         <Fact label="Started"><RelativeTime iso={startedAt} /></Fact>
         <Fact label={b.isActive ? 'Running for' : 'Lasted'}>
-          {startedAt ? formatDuration(elapsedMs(startedAt, b.endedAt)) : <EmptyDash />}
+          {startedAt && formatDuration(elapsedMs(startedAt, b.endedAt))}
         </Fact>
       </dl>
       <ExternalLink href={wareraUrl('battle', b.id)}>WarEra.io</ExternalLink>

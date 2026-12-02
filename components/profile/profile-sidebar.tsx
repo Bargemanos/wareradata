@@ -16,7 +16,6 @@ import { emblemRing } from '@/components/detail/emblem-ring'
 import { GearBand } from '@/components/detail/gear-band'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { VitalRows } from '@/components/detail/vital-rows'
-import { EmptyDash } from '@/components/empty-dash'
 import { CasesSummary } from '@/components/profile/cases-summary'
 import { SkillSplit } from '@/components/profile/skill-split'
 import { RelativeTime } from '@/components/relative-time'
@@ -85,7 +84,7 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
           <CountryCell countryCode={user.countryCode} countryName={user.countryName} countryId={user.countryId} />
         </Fact>
         <Fact label="Level">
-          {user.level == null ? <EmptyDash /> : (
+          {user.level != null && (
             <Tooltip>
               <TooltipTrigger render={<span className="inline-flex cursor-default items-center gap-1 font-medium" />}>
                 <PrestigeSkull prestige={user.prestige} />
@@ -98,16 +97,14 @@ export function ProfileSidebar({ user, total, cases, equipment, gearLookup, refr
           )}
         </Fact>
         <Fact label="MU">
-          {user.muName
-            ? <GroupCell kind="mu" name={user.muName} id={user.muId} avatarUrl={user.muAvatarUrl} />
-            : <EmptyDash />}
+          {user.muName && <GroupCell kind="mu" name={user.muName} id={user.muId} avatarUrl={user.muAvatarUrl} />}
         </Fact>
         <Fact label="Party">
-          {user.partyName
-            ? <GroupCell kind="party" name={user.partyName} id={user.partyId} avatarUrl={user.partyAvatarUrl} />
-            : <EmptyDash />}
+          {user.partyName && (
+            <GroupCell kind="party" name={user.partyName} id={user.partyId} avatarUrl={user.partyAvatarUrl} />
+          )}
         </Fact>
-        <Fact label="Joined">{user.createdAt ? formatDate(user.createdAt) : <EmptyDash />}</Fact>
+        <Fact label="Joined">{user.createdAt && formatDate(user.createdAt)}</Fact>
         <Fact label="Last seen"><RelativeTime iso={user.lastConnectionAt} /></Fact>
       </SidebarIdentity>
 

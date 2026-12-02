@@ -9,7 +9,6 @@ import { emblemRing } from '@/components/detail/emblem-ring'
 import { GroupCondition } from '@/components/detail/group-condition'
 import { SectionHeading } from '@/components/detail/section-heading'
 import { StrategicBonusSection } from '@/components/detail/strategic-bonus-section'
-import { EmptyDash } from '@/components/empty-dash'
 import { Flag } from '@/components/flag'
 import { InternalLink } from '@/components/links'
 import { formatDecimal, formatNumber } from '@/lib/format'
@@ -41,20 +40,16 @@ export function CountrySidebar({ country: c, citizenCount, ranges, activeBattles
         />
       )}
     >
-      <SidebarIdentity
-        name={c.name}
-        kind="country"
-        id={c.id}
-      >
+      <SidebarIdentity name={c.name} kind="country" id={c.id}>
         <Fact label="Damage tier"><TierBadge tier={c.damageTier} /></Fact>
         <Fact label="Citizens">{formatNumber(citizenCount)}</Fact>
         <Fact label="MUs">{formatNumber(c.musCount)}</Fact>
         <Fact label="Parties">{formatNumber(c.partyCount)}</Fact>
-        <Fact label="Government">{c.govType ? formatGovType(c.govType) : <EmptyDash />}</Fact>
+        <Fact label="Government">{c.govType && formatGovType(c.govType)}</Fact>
         <Fact label="Alliance">
-          {c.allianceId && c.allianceName
-            ? <InternalLink href={`/alliances/${c.allianceId}`} className="truncate">{c.allianceName}</InternalLink>
-            : <EmptyDash />}
+          {c.allianceId && c.allianceName && (
+            <InternalLink href={`/alliances/${c.allianceId}`} className="truncate">{c.allianceName}</InternalLink>
+          )}
         </Fact>
         <Fact label="Battles">
           <BattleCountBadge count={activeBattles.count} countryId={c.id} battles={activeBattles.list} />
@@ -89,7 +84,7 @@ function Policy({ label, value, range, center, decimals }: {
 }) {
   return (
     <Fact label={label}>
-      {value == null ? <EmptyDash /> : (
+      {value != null && (
         <HeatCell value={value} range={range} mode="invert" center={center}>
           {`${decimals ? formatDecimal(value, decimals) : value}%`}
         </HeatCell>

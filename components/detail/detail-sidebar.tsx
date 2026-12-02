@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { WareraEntityKind } from '@/lib/warera/urls'
 
 import { HighlightedPlayerProvider } from '@/components/detail/rank-map/member-ticks'
+import { EmptyDash } from '@/components/empty-dash'
 import { PageMain } from '@/components/layout/page-main'
 import { ExternalLink } from '@/components/links'
 import { Panel } from '@/components/panel'
@@ -82,13 +83,14 @@ export function SidebarSection({ children }: { children: ReactNode }) {
 }
 
 /**
- * One label / value line of a sidebar fact list.
+ * One label / value line of a sidebar fact list. An empty value (null, false,
+ * '') shows the muted dash, so callers can write `value && <Cell />`.
  */
 export function Fact({ label, children }: { label: string, children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
       <dt className="text-muted-foreground shrink-0">{label}</dt>
-      <dd className="flex min-w-0 justify-end text-right">{children}</dd>
+      <dd className="flex min-w-0 justify-end text-right">{children || children === 0 ? children : <EmptyDash />}</dd>
     </div>
   )
 }
