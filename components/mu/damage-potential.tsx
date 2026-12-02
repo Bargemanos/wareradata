@@ -235,7 +235,6 @@ function DamagePotentialInner({ inactiveDays, ...props }: Props & { inactiveDays
           </TableBody>
         </Table>
       </TableFrame>
-
     </div>
   )
 }
