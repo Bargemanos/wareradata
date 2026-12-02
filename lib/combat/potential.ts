@@ -126,9 +126,9 @@ export function fighterFromUser(u: User, capturedAt: number): Fighter | null {
 }
 
 /**
- * `as-is` keeps today's pills, `max` has everyone pill whenever they can.
+ * `max` has everyone pill whenever they can, `as-is` keeps today's pills.
  */
-export const PILL_PLANS = ['as-is', 'max', 'none'] as const
+export const PILL_PLANS = ['max', 'as-is', 'none'] as const
 export type PillPlan = typeof PILL_PLANS[number]
 
 export interface Scenario {

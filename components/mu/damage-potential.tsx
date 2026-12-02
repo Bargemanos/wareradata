@@ -70,7 +70,7 @@ const HOURS = HORIZONS.at(-1)!
  */
 const MAX_BONUS = 135
 
-const PILL_LABEL: Record<PillPlan, string> = { 'as-is': 'As they are', 'max': 'Pill when ready', 'none': 'No pills' }
+const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'As they are', 'none': 'No pills' }
 
 /**
  * The food that heals most, what serious fighters eat.
@@ -99,7 +99,7 @@ function useScenarioState() {
     bonus: parseAsInteger.withDefault(0),
     food: parseAsString.withDefault(''),
     ammo: parseAsString.withDefault('equipped'),
-    pill: parseAsStringLiteral(PILL_PLANS).withDefault('as-is'),
+    pill: parseAsStringLiteral(PILL_PLANS).withDefault('max'),
     full: parseAsBoolean.withDefault(false),
   }, { history: 'replace', scroll: false })
 }
@@ -241,7 +241,7 @@ function ScenarioControls({ rules }: { rules: FightRules }) {
         label="Pills"
         value={scenario.pill}
         options={PILL_LABEL}
-        onChange={pill => setQ({ pill: pill === 'as-is' ? null : pill })}
+        onChange={pill => setQ({ pill: pill === 'max' ? null : pill })}
       />
       <Choice
         label="Health & hunger"
