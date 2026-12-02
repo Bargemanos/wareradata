@@ -68,8 +68,8 @@ interface Props {
   unit: string
 
   /**
-   * The whole ranked set, this one included, drawn as ticks by their share of
-   * the #1's value on every row.
+   * The set to compare with, this one included, drawn as ticks by their share
+   * of the #1's value on every row and ranked among themselves.
    */
   peers?: Peers
 
@@ -111,7 +111,9 @@ const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1)
  * member of the ranked set is a tick on it; with members, it's the rank and
  * each member is a tick ranked among all players. With both, a switch picks.
  */
-export function RankMap({ name, groups, total, unit, peers, members }: Props) {
+export function RankMap({ name, groups, total, unit, peers: allPeers, members }: Props) {
+  // Alone in its set (the only MU of its country), there's nothing to compare with.
+  const peers = allPeers && allPeers.all.length > 1 ? allPeers : undefined
   const stats = groups.flatMap(g => g.rows.flatMap(r => (r.stat ? [r.stat] : [])))
   const memberSet = members && { ...members, rows: members.rows.map(m => memberRanks(m, stats)) }
   const peerSet = peers && peerRows(peers, groups)
@@ -124,15 +126,17 @@ export function RankMap({ name, groups, total, unit, peers, members }: Props) {
       <RankMapViews>
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="font-medium">
-            Where {name} ranks among {formatNumber(total)} {unit}
+            Where {name} ranks among
+            {' '}
+            {peerSet && (
+              <span className={hide('peers')}>
+                {formatNumber(peerSet.count + 1)} {unit}{peers.scope && ` ${peers.scope}`}
+              </span>
+            )}
+            {(memberSet || !peers) && <span className={hide('members')}>{formatNumber(total)} {unit}</span>}
           </h2>
           {/* The switch sits last so a changing caption can't push it around. */}
           <span className="text-muted-foreground ml-auto inline-flex items-center gap-3 text-xs">
-            {peerSet && (
-              <span className={hide('peers')}>
-                {formatNumber(peerSet.count)} other {unit}
-              </span>
-            )}
             {memberSet && memberSet.rows.length > 0 && (
               <span className={cn('inline-flex items-center gap-1.5', hide('members'))}>
                 {formatNumber(memberSet.rows.length)} {memberSet.noun}{memberSet.rows.length === 1 ? '' : 's'},
@@ -201,6 +205,7 @@ function Row({ row, color, total, hide, members, peers }: RowProps) {
   const { label, icon: Icon, value, display, rank, stat } = row
   // Everyone at zero shares one rank, which would read as "top 12%" for nothing.
   const ranked = rank != null && value != null && value !== 0
+  const peerRank = peers?.rank
 
   return (
     <div className={cn('grid items-center gap-x-3 gap-y-0.5 py-1 text-sm sm:gap-x-4', ROW_COLUMNS)}>
@@ -216,7 +221,7 @@ function Row({ row, color, total, hide, members, peers }: RowProps) {
           <div className={cn('absolute inset-0', hide('peers'))}>
             <Marks marks={MARKS.peers} />
             <PeerTicks ticks={peers.ticks} peers={peers.names} color={color} />
-            {ranked && <Stem pct={valuePosition(value, peers.max)} color={color} />}
+            {peerRank != null && <Stem pct={valuePosition(value!, peers.max)} color={color} />}
           </div>
         )}
         {(members || !peers) && (
@@ -230,22 +235,38 @@ function Row({ row, color, total, hide, members, peers }: RowProps) {
         )}
       </StemTrack>
       <span className="text-muted-foreground text-right text-xs tabular-nums">
-        {ranked
-          ? (
-              <>
-                <span className="text-foreground">{formatRank(rank)}</span>
-                {' · '}
-                {peers && (
-                  <span className={hide('peers')}>
-                    {rank === 1 ? lead(value, peers.best) : ofFirst(value / peers.max)}
-                  </span>
-                )}
-                {(members || !peers) && <span className={hide('members')}>{topPercent(rank, total)}</span>}
-              </>
-            )
-          : 'unranked'}
+        {peers && (
+          <span className={hide('peers')}>
+            <RankText
+              rank={peerRank}
+              detail={peerRank != null && (peerRank === 1 ? lead(value!, peers.best) : ofFirst(value! / peers.max))}
+            />
+          </span>
+        )}
+        {(members || !peers) && (
+          <span className={hide('members')}>
+            <RankText rank={ranked ? rank : null} detail={ranked && topPercent(rank, total)} />
+          </span>
+        )}
       </span>
     </div>
+  )
+}
+
+/**
+ * "#3 · 84% of #1", or "unranked" without a rank.
+ */
+function RankText({ rank, detail }: { rank: number | null | undefined, detail: ReactNode }) {
+  if (rank == null) {
+    return 'unranked'
+  }
+
+  return (
+    <>
+      <span className="text-foreground">{formatRank(rank)}</span>
+      {' · '}
+      {detail}
+    </>
   )
 }
 

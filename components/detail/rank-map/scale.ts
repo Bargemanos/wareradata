@@ -24,24 +24,25 @@ export const RANK_MARKS = [
 /**
  * Where a value sits on a value track, 0 (none) to 100 (`max`, the #1's).
  *
- * Square root of the share of #1's value, like {@link rankPosition}: the
- * leaders spread out without the long tail of small ones collapsing to a dot.
+ * Linear, so halfway along is half the #1's value. Value tracks compare a
+ * small set (alliances, or the parties or MUs of one country), where nothing
+ * crowds out the rest.
  */
 export function valuePosition(value: number, max: number): number {
-  return max > 0 ? 100 * Math.sqrt(Math.max(value, 0) / max) : 0
+  return max > 0 ? 100 * Math.max(value, 0) / max : 0
 }
 
 /**
  * The share of #1's value at a spot on a value track; {@link valuePosition} undone.
  */
 export function valueShare(at: number): number {
-  return (at / 100) ** 2
+  return at / 100
 }
 
 export const VALUE_MARKS = [
   { label: '0', at: 0 },
-  { label: '10% of #1', at: valuePosition(0.1, 1) },
-  { label: '25%', at: valuePosition(0.25, 1) },
-  { label: '50%', at: valuePosition(0.5, 1) },
+  { label: '25%', at: 25 },
+  { label: '50%', at: 50 },
+  { label: '75%', at: 75 },
   { label: '#1', at: 100 },
 ]

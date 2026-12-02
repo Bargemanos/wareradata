@@ -3,21 +3,50 @@ import type { RankMapGroup, RankMapRow } from './rank-map'
 import { valuePosition } from './scale'
 
 /**
- * The whole ranked set, this one included.
+ * The set to compare with, this one included.
  */
 export interface Peers {
   selfId: string
+
+  /**
+   * Where the set is from, after the unit in the heading ("in Germany"), when
+   * it's a slice of the whole.
+   */
+  scope?: string
   all: { id: string, name: string, code: string | null, groups: RankMapGroup[] }[]
+}
+
+interface Homed {
+  id: string
+  name: string
+  countryCode: string | null
+  countryName: string | null
+}
+
+/**
+ * The others from `self`'s country, for groups that compete at home (parties,
+ * MUs); all of them when it has none.
+ */
+export function countryPeers<T extends Homed>(self: T, all: T[], groups: (row: T) => RankMapGroup[]): Peers {
+  const home = self.countryCode == null ? all : all.filter(o => o.countryCode === self.countryCode)
+
+  return {
+    selfId: self.id,
+    scope: self.countryCode == null || !self.countryName ? undefined : `in ${self.countryName}`,
+    all: home.map(o => ({ id: o.id, name: o.name, code: o.countryCode, groups: groups(o) })),
+  }
 }
 
 export const rowKey = (g: RankMapGroup, r: RankMapRow) => `${g.title}/${r.label}`
 
 /**
  * Every row's peer ticks, keyed by {@link rowKey}, leaving out the unranked
- * and those at zero; with the names of only the peers a tick names.
+ * and those at zero; with the names of only the peers a tick names. Ranks
+ * count within the set alone, as it can be a slice of the whole (one country's
+ * parties), so they match the ticks.
  */
 export function peerRows({ selfId, all }: Peers, groups: RankMapGroup[]) {
-  const values = new Map<string, PeerValue[]>()
+  const values = new Map<string, Omit<PeerValue, 'rank'>[]>()
   all.forEach((p, peer) => {
     if (p.id === selfId) {
       return
@@ -28,7 +57,7 @@ export function peerRows({ selfId, all }: Peers, groups: RankMapGroup[]) {
         if (r.rank != null && r.value != null && r.value !== 0) {
           const key = rowKey(g, r)
           const row = values.get(key) ?? values.set(key, []).get(key)!
-          row.push({ peer, value: r.value, rank: r.rank })
+          row.push({ peer, value: r.value })
         }
       }
     }
@@ -48,11 +77,15 @@ export function peerRows({ selfId, all }: Peers, groups: RankMapGroup[]) {
   for (const g of groups) {
     for (const r of g.rows) {
       const key = rowKey(g, r)
+      const own = r.rank != null && r.value != null && r.value !== 0 ? r.value : null
       const others = values.get(key) ?? []
+      const scores = [...others.map(p => p.value), ...(own == null ? [] : [own])]
+      const rankOf = (value: number) => 1 + scores.filter(v => v > value).length
       const best = Math.max(0, ...others.map(p => p.value))
-      const max = Math.max(best, r.value ?? 0)
-      const ticks = peerTicks(others, max).map(([at, peer, rank, count]): PeerTick => [at, name(peer), rank, count])
-      rows.set(key, { ticks, max, best })
+      const max = Math.max(best, own ?? 0)
+      const ranked = others.map(p => ({ ...p, rank: rankOf(p.value) }))
+      const ticks = peerTicks(ranked, max).map(([at, peer, rank, count]): PeerTick => [at, name(peer), rank, count])
+      rows.set(key, { ticks, max, best, rank: own == null ? null : rankOf(own) })
     }
   }
 
@@ -71,6 +104,11 @@ export interface PeerRow {
    * The best of the others, for how far the #1 leads.
    */
   best: number
+
+  /**
+   * This one's rank within the set; null when unranked or at zero.
+   */
+  rank: number | null
 }
 
 /**
@@ -87,8 +125,8 @@ export interface PeerValue {
 }
 
 /**
- * Peers per half percent of the value track, so a set of thousands stays
- * under two hundred ticks that each still name someone.
+ * Peers per half percent of the value track, so a big set stays under two
+ * hundred ticks that each still name someone.
  */
 export function peerTicks(values: PeerValue[], max: number): PeerTick[] {
   const ticks = new Map<number, PeerTick>()

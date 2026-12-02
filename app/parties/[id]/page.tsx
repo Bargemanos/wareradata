@@ -9,6 +9,7 @@ import { cache } from 'react'
 
 import { DetailLayout } from '@/components/detail/detail-sidebar'
 import { MembersSection } from '@/components/detail/members-section'
+import { countryPeers } from '@/components/detail/rank-map/peers'
 import {
   GROUP_COLOR,
   pointsGroup,
@@ -74,10 +75,7 @@ export default async function PartyDetailPage({ params }: PageProps) {
         total={parties.length}
         unit="parties"
         groups={rankGroups(p)}
-        peers={{
-          selfId: p.id,
-          all: parties.map(o => ({ id: o.id, name: o.name, code: o.countryCode, groups: rankGroups(o) })),
-        }}
+        peers={countryPeers(p, parties, rankGroups)}
         baseFilter={`partyId:${p.id}`}
         omitColumns={['partyName', 'countryCode']}
       />
