@@ -203,7 +203,8 @@ function DamagePotentialInner({ inactiveDays, ...props }: Props & { inactiveDays
               <DamageCells running={total} />
             </TableRow>
             {sorted.map(({ user, fighter, bars, running, active, counted }) => (
-              <TableRow key={user.id} className={cn(!counted && 'opacity-50')}>
+              // Dim all but the checkbox, so an unticked box still reads as one to tick.
+              <TableRow key={user.id} className={cn(!counted && '*:not-first:opacity-50')}>
                 <TableCell>
                   {active
                     ? (
