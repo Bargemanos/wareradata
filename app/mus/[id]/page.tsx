@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 
 import type { RankMapGroup } from '@/components/detail/rank-map/rank-map'
-import type { MURow } from '@/lib/rows'
+import type { MURow, UserRow } from '@/lib/rows'
 
+import { TrendingUp } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import { cache } from 'react'
@@ -18,8 +19,10 @@ import {
   wealthPartRows,
 } from '@/components/detail/rank-map/rank-row'
 import { RefreshButton } from '@/components/detail/refresh-button'
+import { DamagePotential, DamagePotentialSection } from '@/components/mu/damage-potential'
 import { MUSidebar } from '@/components/mu/mu-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
+import { DAY_MS, isOlderThan } from '@/lib/format'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
 
@@ -70,6 +73,7 @@ export default async function MUDetailPage({ params }: PageProps) {
   }
 
   const { mu, mus, members } = result
+  const potential = { ...await damagePotential(members.rows), start: Date.now() }
 
   return (
     <DetailLayout
@@ -77,7 +81,9 @@ export default async function MUDetailPage({ params }: PageProps) {
         <MUSidebar
           mu={mu}
           refresh={<RefreshButton id={mu.id} action={requestMuRefresh} lastRefreshedAt={mu.lastRefreshedAt} />}
-        />
+        >
+          <DamagePotentialSection {...potential} />
+        </MUSidebar>
       )}
     >
       <MembersSection
@@ -90,9 +96,51 @@ export default async function MUDetailPage({ params }: PageProps) {
         peers={countryPeers(mu, mus, rankGroups)}
         baseFilter={`muId:${mu.id}`}
         omitColumns={['muName']}
+        extraTab={{
+          id: 'potential',
+          label: 'Potential',
+          icon: <TrendingUp />,
+          content: <DamagePotential {...potential} />,
+        }}
       />
     </DetailLayout>
   )
+}
+
+/**
+ * The active members with their fight stats, for the damage potential. Members
+ * the game counts as inactive are left out: their full bars would inflate it.
+ */
+async function damagePotential(rows: UserRow[]) {
+  const { fighters, fightRules, gameConfig } = await getSnapshot()
+  const inactiveDays = gameConfig.user?.isInactiveAfterDays ?? 3
+  const active = rows.filter(u => !isOlderThan(u.lastConnectionAt, inactiveDays * DAY_MS))
+  const members = active.flatMap((u) => {
+    const fighter = fighters.get(u.id)
+
+    return fighter
+      ? [{
+          fighter,
+          user: {
+            id: u.id,
+            username: u.username,
+            avatarUrl: u.avatarUrl,
+            colorScheme: u.colorScheme,
+            countryCode: u.countryCode,
+            buffStatus: u.buffStatus,
+            buffEndsAt: u.buffEndsAt,
+            health: u.health,
+            hunger: u.hunger,
+          },
+        }]
+      : []
+  })
+
+  return {
+    members,
+    rules: fightRules,
+    inactive: { members: rows.length - active.length, days: inactiveDays },
+  }
 }
 
 /**

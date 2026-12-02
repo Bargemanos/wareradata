@@ -28,6 +28,7 @@ export interface GearLookup {
 export function deriveGearLookup(config: GameConfig): GearLookup {
   const items = (config.items ?? {}) as unknown as Record<string, {
     rarity?: string
+    usage?: string
     flatStats?: { percentAttack?: number }
   } | undefined>
 
@@ -43,9 +44,9 @@ export function deriveGearLookup(config: GameConfig): GearLookup {
       tierByCode[code] = tier
     }
 
-    const bonus = item.flatStats?.percentAttack
-    if (typeof bonus === 'number') {
-      ammoBonusByCode[code] = bonus
+    // The attack pill carries percentAttack too, so match on usage.
+    if (item.usage === 'ammo') {
+      ammoBonusByCode[code] = item.flatStats?.percentAttack ?? 0
     }
   }
 

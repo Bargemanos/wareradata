@@ -1,4 +1,5 @@
 import type { RawSnapshot } from './file-store'
+import type { Fighter, FightRules } from '@/lib/combat/potential'
 import type { UserFactoryAgg } from '@/lib/factories/profit'
 import type { GearLookup } from '@/lib/gear/score'
 import type { Range } from '@/lib/query'
@@ -17,6 +18,7 @@ import type { Lookups } from '@/lib/rows/lookups'
 
 import type { Equipment, GameConfig, TournamentSnapshot, User } from '@/lib/warera/api'
 
+import { deriveFightRules, fighterFromUser } from '@/lib/combat/potential'
 import { loadFactoryAggregates } from '@/lib/factories/aggregate'
 import { deriveGearLookup } from '@/lib/gear/score'
 import { logger } from '@/lib/log'
@@ -106,6 +108,12 @@ export interface Snapshot {
   equipmentJsonByUser: Map<string, string>
 
   /**
+   * What each MU member brings to a fight, for the MU page's damage potential.
+   */
+  fighters: Map<string, Fighter>
+  fightRules: FightRules
+
+  /**
    * Null before the first main cycle.
    */
   scrapedAt: string | null
@@ -156,8 +164,16 @@ async function buildSnapshot(
   const gearLookup = deriveGearLookup(raw.gameConfig)
 
   // Users stream in line by line so the 84 MB raw array never sits in memory.
+  const fighters = new Map<string, Fighter>()
   const userRows = await buildUserRows(
-    streamUsersForBuild,
+    onUser => streamUsersForBuild((u) => {
+      const fighter = u.mu ? fighterFromUser(u, nowMs) : null
+      if (fighter) {
+        fighters.set(u._id, fighter)
+      }
+
+      onUser(u)
+    }),
     lookups,
     nowMs,
     equipmentByUser,
@@ -192,6 +208,8 @@ async function buildSnapshot(
     gameConfig: raw.gameConfig,
     gearLookup,
     equipmentJsonByUser: new Map(Object.entries(equipmentByUser).map(([id, gear]) => [id, JSON.stringify(gear)])),
+    fighters,
+    fightRules: deriveFightRules(raw.gameConfig),
     scrapedAt: raw.meta.scrapedAt ?? null,
   }
 }

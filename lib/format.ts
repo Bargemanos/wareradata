@@ -4,6 +4,10 @@
  */
 export const EMPTY = '—'
 
+export const MINUTE_MS = 60_000
+export const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
+
 /**
  * Reads the clock here so components calling it stay pure for the linter.
  */
@@ -28,6 +32,13 @@ export function parseIso(iso: string | null | undefined): number | null {
  */
 export function formatNumber(n: number | null | undefined, maximumFractionDigits = 3): string {
   return n == null ? EMPTY : n.toLocaleString('en', { maximumFractionDigits })
+}
+
+/**
+ * A count with its noun ("1 member", "1,234 members").
+ */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`
 }
 
 /**
@@ -139,7 +150,7 @@ export function elapsedMs(from: string, to: string | null): number {
  * A span of time as "3h12m" or "12m"; negative spans read "0m".
  */
 export function formatDuration(ms: number): string {
-  const totalMinutes = Math.max(0, Math.round(ms / 60_000))
+  const totalMinutes = Math.max(0, Math.round(ms / MINUTE_MS))
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   if (hours > 0) {

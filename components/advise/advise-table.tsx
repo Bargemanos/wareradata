@@ -5,9 +5,9 @@ import { ChevronRight } from 'lucide-react'
 import { TitleParts } from '@/components/company-name'
 
 import { Panel } from '@/components/panel'
-import { formatPercent } from '@/lib/format'
+import { formatPercent, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { COLUMNS, sum, things } from './format'
+import { COLUMNS, sum } from './format'
 import { Gain } from './gain'
 import { KindIcon } from './kind-icon'
 import { Reason } from './reason'
@@ -150,7 +150,7 @@ function SmallStuff({ rows, start, top, open }: { rows: AdviseRow[], start: numb
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform group-open:rotate-90" />
-          {`${things(rows.length)}, each under ${SMALL_GAIN_PER_DAY} g/day`}
+          {`${plural(rows.length, 'small thing')}, each under ${SMALL_GAIN_PER_DAY} g/day`}
         </span>
         <Gain value={sum(rows, 'gainPerDay')} className="shrink-0 whitespace-nowrap">
           <span className="hidden sm:inline"> together</span>

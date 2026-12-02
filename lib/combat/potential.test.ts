@@ -1,0 +1,188 @@
+import type { Fighter, Scenario } from './potential'
+import type { GameConfig } from '@/lib/warera/api'
+
+import { fc, it } from '@fast-check/vitest'
+import { describe, expect } from 'vitest'
+
+import { HOUR_MS } from '@/lib/format'
+
+import { deriveFightRules, memberPotential, totalAfter } from './potential'
+
+const START = Date.UTC(2026, 11, 2, 20)
+
+/**
+ * The parts of the live game config the fight rules read, plus a weapon that
+ * must stay out of them.
+ */
+const CONFIG = {
+  battle: { healthCost: 10 },
+  items: {
+    cocain: { flatStats: { percentAttack: 60, buffDurationHours: 8, debuffDurationHours: 15.5 } },
+    bread: { flatStats: { healthRegenPercent: 10 } },
+    steak: { flatStats: { healthRegenPercent: 15 } },
+    cookedFish: { flatStats: { healthRegenPercent: 20 } },
+    lightAmmo: { usage: 'ammo', flatStats: { percentAttack: 10 } },
+    ammo: { usage: 'ammo', flatStats: { percentAttack: 20 } },
+    heavyAmmo: { usage: 'ammo', flatStats: { percentAttack: 40 } },
+    sniper: { usage: 'weapon', rarity: 'epic', dynamicStats: { attack: [101, 130] } },
+  },
+} as unknown as GameConfig
+
+const RULES = deriveFightRules(CONFIG)
+
+/**
+ * realxation's worked example: level 38 in purple gear, eating fish, on a pill
+ * with full bars, at +70% battle bonus.
+ */
+const REALXATION: Fighter = {
+  attack: (275 + 120) * 1.27,
+  ammoPercent: 10,
+  precision: 1,
+  critChance: 0.57,
+  critDamage: 2.74,
+  armor: 0.67,
+  dodge: 0.53,
+  health: 140,
+  healthMax: 140,
+  healthRegen: 14,
+  hunger: 7,
+  hungerMax: 7,
+  hungerRegen: 0.7,
+  buffEndsAt: START + 8 * HOUR_MS,
+  debuffEndsAt: null,
+  capturedAt: START,
+}
+
+const SCENARIO: Scenario = { bonus: 70, food: 'cookedFish', ammo: 'equipped', pill: 'as-is', full: false }
+
+function run(f: Fighter, s: Partial<Scenario> = {}): number[] {
+  return memberPotential(f, { ...SCENARIO, ...s }, RULES, START, 24)
+}
+
+function day(f: Fighter, s: Partial<Scenario>): number {
+  return totalAfter(run(f, s), 24)
+}
+
+/**
+ * Damage dealt in each 15-minute step.
+ */
+function perStep(running: number[]): number[] {
+  return running.map((total, i) => total - (running[i - 1] ?? 0))
+}
+
+describe('deriveFightRules', () => {
+  it('reads health per hit, the pill, foods and ammo from the config', () => {
+    expect(RULES).toEqual({
+      healthPerHit: 10,
+      pill: { attack: 0.6, buffHours: 8, debuffHours: 15.5 },
+      foods: { bread: 0.1, steak: 0.15, cookedFish: 0.2 },
+      ammo: { lightAmmo: 10, ammo: 20, heavyAmmo: 40 },
+    })
+  })
+})
+
+describe('memberPotential', () => {
+  it('matches realxation\'s hand calculation of 1.52M during a pill', () => {
+    // He also spends the regen of the last 15 minutes, which the steps leave for later.
+    expect(totalAfter(run(REALXATION), 8) / 1.52e6).toBeCloseTo(1, 1)
+  })
+
+  it('drops to the debuff\'s strength when the buff runs out', () => {
+    const steps = perStep(run({ ...REALXATION, buffEndsAt: START + 2 * HOUR_MS }))
+
+    // Steps 2 and 10 have the same health to spend, at +60% and -60% attack.
+    expect(steps[2] / steps[10]).toBeCloseTo(1.6 / 0.4)
+  })
+
+  it('takes a new pill when the debuff ends if pilling when ready', () => {
+    const debuffEndsIn1h = { ...REALXATION, buffEndsAt: START - 14.5 * HOUR_MS }
+    const ready = perStep(run(debuffEndsIn1h, { pill: 'max' }))
+    const asIs = perStep(run(debuffEndsIn1h))
+
+    expect(ready[2]).toBeCloseTo(asIs[2])
+    expect(ready[8] / asIs[8]).toBeCloseTo(1.6)
+  })
+
+  it('ignores the pill when planning without pills', () => {
+    expect(run(REALXATION, { pill: 'none' })).toEqual(run({ ...REALXATION, buffEndsAt: null }))
+  })
+
+  it('adds the regen since the bars were read', () => {
+    const empty = { ...REALXATION, health: 0, hunger: 0, capturedAt: START - 2 * HOUR_MS }
+    const regenerated = { ...empty, health: 28, hunger: 1.4, capturedAt: START }
+
+    expect(run(empty)[0]).toBeCloseTo(run(regenerated)[0])
+  })
+})
+
+/**
+ * Any fighter the game can produce.
+ */
+const fighterArb = fc.record({
+  attack: fc.double({ min: 50, max: 1000, noNaN: true }),
+  ammoPercent: fc.constantFrom(0, 10, 20, 40),
+  precision: fc.double({ min: 0, max: 1, noNaN: true }),
+  critChance: fc.double({ min: 0, max: 1, noNaN: true }),
+  critDamage: fc.double({ min: 0, max: 4, noNaN: true }),
+
+  // The soft cap keeps both under 100%, where a hit would cost no health.
+  armor: fc.double({ min: 0, max: 0.9, noNaN: true }),
+  dodge: fc.double({ min: 0, max: 0.9, noNaN: true }),
+  healthMax: fc.integer({ min: 50, max: 300 }),
+  healthFill: fc.double({ min: 0, max: 1, noNaN: true }),
+  hungerMax: fc.integer({ min: 3, max: 15 }),
+  hungerFill: fc.double({ min: 0, max: 1, noNaN: true }),
+  buffEndsInHours: fc.option(fc.double({ min: -24, max: 8, noNaN: true })),
+  readHoursAgo: fc.double({ min: 0, max: 12, noNaN: true }),
+}).map((r): Fighter => ({
+  attack: r.attack,
+  ammoPercent: r.ammoPercent,
+  precision: r.precision,
+  critChance: r.critChance,
+  critDamage: r.critDamage,
+  armor: r.armor,
+  dodge: r.dodge,
+  health: r.healthMax * r.healthFill,
+  healthMax: r.healthMax,
+  healthRegen: r.healthMax / 10,
+  hunger: r.hungerMax * r.hungerFill,
+  hungerMax: r.hungerMax,
+  hungerRegen: r.hungerMax / 10,
+  buffEndsAt: r.buffEndsInHours == null ? null : START + r.buffEndsInHours * HOUR_MS,
+  debuffEndsAt: null,
+  capturedAt: START - r.readHoursAgo * HOUR_MS,
+}))
+
+const scenarioArb = fc.record({
+  bonus: fc.integer({ min: 0, max: 135 }),
+  food: fc.constantFrom('bread', 'steak', 'cookedFish'),
+  ammo: fc.constantFrom('equipped', 'lightAmmo', 'ammo', 'heavyAmmo'),
+  pill: fc.constantFrom('as-is', 'max', 'none'),
+  full: fc.boolean(),
+}) satisfies fc.Arbitrary<Scenario>
+
+describe('memberPotential for any fighter', () => {
+  it.prop([fighterArb, scenarioArb])('is finite and never goes down', (f, s) => {
+    for (const step of perStep(run(f, s))) {
+      expect(Number.isFinite(step)).toBe(true)
+      expect(step).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it.prop([fighterArb, scenarioArb])('never drops with more battle bonus', (f, s) => {
+    expect(day(f, { ...s, bonus: s.bonus + 1 })).toBeGreaterThanOrEqual(day(f, s))
+  })
+
+  it.prop([fighterArb, scenarioArb])('never drops with full bars', (f, s) => {
+    expect(day(f, { ...s, full: true })).toBeGreaterThanOrEqual(day(f, { ...s, full: false }))
+  })
+
+  it.prop([fighterArb, scenarioArb, fc.double({ min: 0, max: 24, noNaN: true })])(
+    'never beats no pills once the buff is over',
+    (f, s, endedHoursAgo) => {
+      const pastBuff = { ...f, buffEndsAt: START - endedHoursAgo * HOUR_MS }
+
+      expect(day(pastBuff, { ...s, pill: 'as-is' })).toBeLessThanOrEqual(day(pastBuff, { ...s, pill: 'none' }))
+    },
+  )
+})

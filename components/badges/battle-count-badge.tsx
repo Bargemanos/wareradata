@@ -7,7 +7,7 @@ import { BADGE } from '@/components/badges/tone'
 import { Flag } from '@/components/flag'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -45,7 +45,7 @@ export function BattleCountBadge({ count, countryId, battles }: Props) {
     return null
   }
 
-  const summary = `In ${count} active ${count === 1 ? 'battle' : 'battles'}`
+  const summary = `In ${plural(count, 'active battle')}`
 
   // Nothing to link or hover: a plain pill with a native title.
   if (!countryId) {

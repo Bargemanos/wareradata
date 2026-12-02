@@ -2,7 +2,7 @@ import type { StrategicBonusRow } from '@/lib/rows'
 
 import { Fact, SidebarSection } from '@/components/detail/detail-sidebar'
 import { SectionHeading } from '@/components/detail/section-heading'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, plural } from '@/lib/format'
 
 /**
  * Display names for the skill codes the bonuses use.
@@ -63,7 +63,7 @@ export function StrategicBonusSection({ bonus, scope }: Props) {
         ))}
         {bonus.resources.map(r => (
           <Fact key={r.resource} label={label(r.resource, RESOURCE_LABELS)}>
-            {`${formatNumber(r.regionCount)} ${r.regionCount === 1 ? 'region' : 'regions'} · L${r.level}`}
+            {`${plural(r.regionCount, 'region')} · L${r.level}`}
           </Fact>
         ))}
       </dl>
