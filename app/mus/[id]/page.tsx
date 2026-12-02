@@ -129,8 +129,6 @@ async function damagePotential(rows: UserRow[]) {
             countryCode: u.countryCode,
             buffStatus: u.buffStatus,
             buffEndsAt: u.buffEndsAt,
-            health: u.health,
-            hunger: u.hunger,
           },
         }]
       : []

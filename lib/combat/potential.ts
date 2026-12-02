@@ -198,22 +198,38 @@ function phaseAt(f: Fighter, t: number, s: Scenario, rules: FightRules, start: n
 export const STEP_MINUTES = 15
 
 /**
- * Running damage total at the end of each step from `start`, if the member
- * hits with every point of health they get: their stored health and hunger
- * first, then regen as it comes.
+ * The health and hunger a member starts the forecast with: their last-read
+ * bars plus the regen since, or full bars when planning ahead.
+ */
+export function startingBars(f: Fighter, s: Scenario, start: number): { health: number, hunger: number } {
+  if (s.full) {
+    return { health: f.healthMax, hunger: f.hungerMax }
+  }
+
+  const sinceRead = Math.max(0, (start - f.capturedAt) / HOUR_MS)
+
+  return {
+    health: Math.min(f.healthMax, f.health + f.healthRegen * sinceRead),
+    hunger: Math.min(f.hungerMax, f.hunger + f.hungerRegen * sinceRead),
+  }
+}
+
+/**
+ * Running damage total at `start` and after each step, if the member hits with
+ * every point of health they get: their stored health and hunger right away,
+ * then regen as it comes in.
  */
 export function memberPotential(f: Fighter, s: Scenario, rules: FightRules, start: number, hours: number): number[] {
   const stepHours = STEP_MINUTES / 60
-  const sinceCapture = Math.max(0, (start - f.capturedAt) / HOUR_MS)
   const food = (rules.foods[s.food] ?? 0) * f.healthMax
   const cost = healthPerHit(f, rules)
 
-  let health = s.full ? f.healthMax : Math.min(f.healthMax, f.health + f.healthRegen * sinceCapture)
-  let hunger = s.full ? f.hungerMax : Math.min(f.hungerMax, f.hunger + f.hungerRegen * sinceCapture)
+  let { health, hunger } = startingBars(f, s, start)
   let total = 0
   const out: number[] = []
-  for (let i = 0; i < hours / stepHours; i++) {
-    const t = start + i * stepHours * HOUR_MS
+  for (let i = 0; i <= hours / stepHours; i++) {
+    // A step's regen is hit as it comes in, so around the step's middle.
+    const t = start + Math.max(0, i - 0.5) * stepHours * HOUR_MS
     total += ((health + hunger * food) / cost) * damagePerHit(f, s, rules, phaseAt(f, t, s, rules, start))
     out.push(total)
 
@@ -226,8 +242,8 @@ export function memberPotential(f: Fighter, s: Scenario, rules: FightRules, star
 }
 
 /**
- * A running total's value after `hours`.
+ * A running total's value `hours` from its start; 0 is what can be hit now.
  */
 export function totalAfter(running: number[], hours: number): number {
-  return running[Math.min(running.length, Math.round((hours * 60) / STEP_MINUTES)) - 1] ?? 0
+  return running[Math.min(running.length - 1, Math.round((hours * 60) / STEP_MINUTES))] ?? 0
 }

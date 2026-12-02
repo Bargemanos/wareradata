@@ -23,13 +23,20 @@ import { StackedBar } from '@/components/stacked-bar'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { HELP_EVERY_HOURS, memberPotential, PILL_PLANS, STEP_MINUTES, totalAfter } from '@/lib/combat/potential'
-import { formatCompact, MINUTE_MS, plural } from '@/lib/format'
+import {
+  HELP_EVERY_HOURS,
+  memberPotential,
+  PILL_PLANS,
+  startingBars,
+  STEP_MINUTES,
+  totalAfter,
+} from '@/lib/combat/potential'
+import { formatCompact, formatDuration, MINUTE_MS, percentOf, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type MemberUser = Pick<
   UserRow,
-  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt' | 'health' | 'hunger'
+  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt'
 >
 
 interface PotentialMember {
@@ -66,6 +73,13 @@ const MAX_BONUS = 135
 const PILL_LABEL: Record<PillPlan, string> = { 'as-is': 'As they are', 'max': 'Pill when ready', 'none': 'No pills' }
 
 /**
+ * The food that heals most, what serious fighters eat.
+ */
+function bestFood(rules: FightRules): string {
+  return Object.entries(rules.foods).reduce((best, food) => (food[1] > best[1] ? food : best), ['', 0])[0]
+}
+
+/**
  * The scenario lives in the URL so a link shares it.
  */
 function useScenario(rules: FightRules): Scenario {
@@ -73,7 +87,7 @@ function useScenario(rules: FightRules): Scenario {
 
   return {
     bonus: q.bonus,
-    food: q.food in rules.foods ? q.food : Object.keys(rules.foods)[0],
+    food: q.food in rules.foods ? q.food : bestFood(rules),
     ammo: q.ammo in rules.ammo ? q.ammo : 'equipped',
     pill: q.pill,
     full: q.full,
@@ -92,7 +106,12 @@ function useScenarioState() {
 
 function usePotential({ members, rules, start }: Props) {
   const scenario = useScenario(rules)
-  const rows = members.map(m => ({ ...m, running: memberPotential(m.fighter, scenario, rules, start, HOURS) }))
+  const rows = members.map(m => ({
+    ...m,
+    bars: startingBars(m.fighter, scenario, start),
+    running: memberPotential(m.fighter, scenario, rules, start, HOURS),
+  }))
+
   const total = rows[0]?.running.map((_, i) => rows.reduce((sum, r) => sum + r.running[i], 0)) ?? []
 
   return { scenario, rows, total }
@@ -145,7 +164,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
               <TableCell colSpan={4}>{`All ${rows.length} members`}</TableCell>
               <DamageCells running={total} />
             </TableRow>
-            {sorted.map(({ user, running }) => (
+            {sorted.map(({ user, fighter, bars, running }) => (
               <TableRow key={user.id}>
                 <TableCell>
                   <UserNameCell
@@ -157,8 +176,8 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
                   />
                 </TableCell>
                 <TableCell><BuffBadge status={user.buffStatus} endsAt={user.buffEndsAt} /></TableCell>
-                <TableCell><PercentBar value={user.health} width={36} /></TableCell>
-                <TableCell><PercentBar value={user.hunger} width={36} /></TableCell>
+                <TableCell><PercentBar value={percentOf(bars.health, fighter.healthMax)} width={36} /></TableCell>
+                <TableCell><PercentBar value={percentOf(bars.hunger, fighter.hungerMax)} width={36} /></TableCell>
                 <DamageCells running={running} />
               </TableRow>
             ))}
@@ -167,8 +186,9 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
       </TableFrame>
 
       <p className="text-muted-foreground text-xs">
-        {'An upper bound: every member hits with all the health they get, eats a food per hunger point and asks the MU '
-          + `for help every ${HELP_EVERY_HOURS}h, starting from their last refresh plus regen.`}
+        {'An upper bound: every member hits with all the health and hunger shown right away, then with their regen, '
+          + `eating a food per hunger point and asking the MU for help every ${HELP_EVERY_HOURS}h. The bars are their `
+          + 'last refresh plus the regen since, unless all are set to full.'}
         {inactive.members > 0 && ` ${plural(inactive.members, 'member')} not seen in ${inactive.days} days left out.`}
       </p>
     </div>
@@ -178,7 +198,7 @@ function DamagePotentialInner({ inactive, ...props }: Props & { inactive: Inacti
 function DamageCells({ running }: { running: number[] }) {
   return [0, ...HORIZONS].map(h => (
     <TableCell key={h} className="text-right tabular-nums">
-      <CompactNumber value={h ? totalAfter(running, h) : running[0]} />
+      <CompactNumber value={totalAfter(running, h)} />
     </TableCell>
   ))
 }
@@ -271,11 +291,12 @@ function PotentialChart({ running, start }: { running: number[], start: number }
   const [hover, setHover] = useState<number | null>(null)
   const W = 720
   const H = 200
-  const n = running.length
+  const last = running.length - 1
   const max = (running.at(-1) ?? 0) * 1.05 || 1
-  const x = (i: number) => ((i + 1) / n) * W
+  const x = (i: number) => (i / last) * W
   const y = (v: number) => (1 - v / max) * H
   const stepsPerHour = 60 / STEP_MINUTES
+  const stepMs = STEP_MINUTES * MINUTE_MS
   const pct = (h: number) => `${(h / HOURS) * 100}%`
 
   return (
@@ -286,7 +307,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
         className="h-48 w-full overflow-visible"
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
-          setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * n) - 1)))
+          setHover(Math.max(0, Math.min(last, Math.round(((e.clientX - r.left) / r.width) * last))))
         }}
         onPointerLeave={() => setHover(null)}
       >
@@ -294,7 +315,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           <GridLine key={t} x1={0} x2={W} y1={y(max * t / 1.05)} y2={y(max * t / 1.05)} />
         ))}
         {HORIZONS.map(h => (
-          <GridLine key={h} x1={x(h * stepsPerHour - 1)} x2={x(h * stepsPerHour - 1)} y1={0} y2={H} dashed />
+          <GridLine key={h} x1={x(h * stepsPerHour)} x2={x(h * stepsPerHour)} y1={0} y2={H} dashed />
         ))}
         <polyline
           fill="none"
@@ -325,10 +346,10 @@ function PotentialChart({ running, start }: { running: number[], start: number }
             'bg-popover text-popover-foreground pointer-events-none absolute top-0',
             'rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm',
           )}
-          style={{ left: `min(calc(${((hover + 1) / n) * 100}% + 8px), calc(100% - 8rem))` }}
+          style={{ left: `min(calc(${(hover / last) * 100}% + 8px), calc(100% - 8rem))` }}
         >
           <div className="text-muted-foreground">
-            {`${clock(start + (hover + 1) * STEP_MINUTES * MINUTE_MS)} · +${((hover + 1) / stepsPerHour).toFixed(1)}h`}
+            {`${clock(start + hover * stepMs)} · ${hover ? `+${formatDuration(hover * stepMs)}` : 'Now'}`}
           </div>
           <div className="tabular-nums">{formatCompact(running[hover])}</div>
         </div>

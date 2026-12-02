@@ -6,7 +6,7 @@ import { describe, expect } from 'vitest'
 
 import { HOUR_MS } from '@/lib/format'
 
-import { deriveFightRules, memberPotential, totalAfter } from './potential'
+import { deriveFightRules, memberPotential, startingBars, totalAfter } from './potential'
 
 const START = Date.UTC(2026, 11, 2, 20)
 
@@ -83,8 +83,19 @@ describe('deriveFightRules', () => {
 
 describe('memberPotential', () => {
   it('matches realxation\'s hand calculation of 1.52M during a pill', () => {
-    // He also spends the regen of the last 15 minutes, which the steps leave for later.
-    expect(totalAfter(run(REALXATION), 8) / 1.52e6).toBeCloseTo(1, 1)
+    // 10h of stored bars plus 8h of regen and one MU help, eating fish.
+    const health = 140 * 1.8 + 7 * 1.8 * 0.2 * 140 + 10
+    const hits = health / (10 * (1 - 0.67)) / (1 - 0.53)
+    const perHit = (275 + 120) * 1.1 * 1.6 * 1.27 * 1.7 * (1 + 0.57 * 2.74)
+
+    expect(totalAfter(run(REALXATION), 8)).toBeCloseTo(hits * perHit, 0)
+  })
+
+  it('hits the stored bars right away', () => {
+    const hits = (140 + 7 * 0.2 * 140) / (10 * (1 - 0.67) * (1 - 0.53))
+    const perHit = (275 + 120) * 1.1 * 1.6 * 1.27 * 1.7 * (1 + 0.57 * 2.74)
+
+    expect(totalAfter(run(REALXATION), 0)).toBeCloseTo(hits * perHit, 0)
   })
 
   it('drops to the debuff\'s strength when the buff runs out', () => {
@@ -107,11 +118,16 @@ describe('memberPotential', () => {
     expect(run(REALXATION, { pill: 'none' })).toEqual(run({ ...REALXATION, buffEndsAt: null }))
   })
 
-  it('adds the regen since the bars were read', () => {
-    const empty = { ...REALXATION, health: 0, hunger: 0, capturedAt: START - 2 * HOUR_MS }
-    const regenerated = { ...empty, health: 28, hunger: 1.4, capturedAt: START }
+  it('starts from the bars as read plus the regen since', () => {
+    const readEmpty2hAgo = { ...REALXATION, health: 0, hunger: 0, capturedAt: START - 2 * HOUR_MS }
 
-    expect(run(empty)[0]).toBeCloseTo(run(regenerated)[0])
+    expect(startingBars(readEmpty2hAgo, SCENARIO, START)).toEqual({ health: 28, hunger: 1.4 })
+  })
+
+  it('starts from full bars when planning ahead', () => {
+    const empty = { ...REALXATION, health: 0, hunger: 0 }
+
+    expect(startingBars(empty, { ...SCENARIO, full: true }, START)).toEqual({ health: 140, hunger: 7 })
   })
 })
 
