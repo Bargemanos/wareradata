@@ -14,14 +14,9 @@ import { cn } from '@/lib/utils'
 
 import { CategoryIcon } from './category-icon'
 import { CATEGORIES, CATEGORY_META, columnCategory } from './column-categories'
+import { columnLabel } from './column-views'
 
 type TriState = 'all' | 'some' | 'none'
-
-function labelOf<TData extends RowData>(column: Column<DataTableFeatures, TData>): string {
-  const header = column.columnDef.header
-
-  return typeof header === 'string' ? header : column.id
-}
 
 /**
  * The Columns popover, with the hideable columns grouped by category.
@@ -88,7 +83,7 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
             <span className="flex size-4 shrink-0 items-center justify-center">
               {primary.getIsVisible() && <Check className="size-3.5" />}
             </span>
-            {labelOf(primary)}
+            {columnLabel(primary.columnDef)}
           </button>
         )}
 
@@ -146,7 +141,7 @@ export function ColumnsMenu<TData extends RowData>({ table }: { table: Table<Dat
                   <span className="flex size-4 shrink-0 items-center justify-center">
                     {column.getIsVisible() && <Check className="size-3.5" />}
                   </span>
-                  {labelOf(column)}
+                  {columnLabel(column.columnDef)}
                 </button>
               ))}
             </div>

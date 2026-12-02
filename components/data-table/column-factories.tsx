@@ -6,7 +6,7 @@ import type { PointsStat } from '@/components/cells/points-breakdown-cell'
 
 import type { BuffMix, LeaderFields } from '@/lib/rows'
 
-import type { RankingTier } from '@/lib/warera/api'
+import type { RankingTier } from '@/lib/warera/tiers'
 import { GearScorePill } from '@/components/badges/gear-score-pill'
 import { TierBadge } from '@/components/badges/tier-badge'
 import { BuffBar } from '@/components/cells/buff-bar'
@@ -19,6 +19,7 @@ import { PointsBreakdownCell } from '@/components/cells/points-breakdown-cell'
 import { ValueWithRankTooltip } from '@/components/cells/value-with-rank-tooltip'
 import { formatDate, formatDecimal, formatNumber } from '@/lib/format'
 import { buffScore } from '@/lib/rows'
+import { RANKING_TIERS } from '@/lib/warera/tiers'
 
 /**
  * Column factories for patterns repeated across the entity tables. Required
@@ -45,6 +46,7 @@ export function compactNumberColumn<T extends RowData>(
     accessorKey: key,
     header,
     cell: ({ row }) => <CompactNumber value={row.original[key] as number | null} />,
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: { heat: opts.heat, align: 'right', width: opts.width ?? 110, tooltip: opts.tooltip },
   }
@@ -82,6 +84,7 @@ export function localeNumberColumn<T extends RowData>(
     accessorKey: key,
     header,
     cell: ({ row }) => formatNumber(row.original[key] as number | null),
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: { align: 'right', width: 100, ...opts },
   }
@@ -99,6 +102,7 @@ export function decimalColumn<T extends RowData>(
     accessorKey: key,
     header,
     cell: ({ row }) => formatDecimal(row.original[key] as number | null),
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: { heat: 'median', align: 'right', width: opts.width, tooltip: opts.tooltip },
   }
@@ -148,6 +152,7 @@ export function percentBarColumn<T extends RowData>(
     accessorKey: key,
     header,
     cell: ({ row }) => <PercentBar value={row.original[key] as number | null} />,
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     sortUndefined: 'last',
     meta: { width: opts.width ?? 130, tooltip: opts.tooltip },
@@ -166,7 +171,11 @@ export function tierColumn<T extends RowData>(
     accessorKey: key,
     header: opts.header ?? 'Tier',
     cell: ({ row }) => <TierBadge tier={row.original[key] as RankingTier | null} />,
-    meta: { width: opts.width ?? 90 },
+    filterFn: 'arrIncludesSome',
+    meta: {
+      width: opts.width ?? 90,
+      filterOptions: RANKING_TIERS.map(tier => ({ value: tier, label: <TierBadge tier={tier} />, text: tier })),
+    },
   }
 }
 
@@ -232,6 +241,7 @@ export function pointsBreakdownColumn<
         stats={opts.stats?.(row.original)}
       />
     ),
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: { heat: 'median', align: 'right', width: opts.width ?? 120, tooltip: opts.tooltip },
   }
@@ -249,6 +259,7 @@ export function gearColumn<T extends RowData>(
     accessorKey: key,
     header,
     cell: ({ row }) => <GearScorePill score={row.original[key] as number | null} />,
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     sortUndefined: 'last',
     meta: { align: 'right', width: opts.width ?? 100, tooltip: opts.tooltip },
@@ -290,6 +301,7 @@ export function avgLevelColumn<T extends { avgLevel: number | null }>(): ColumnD
     accessorKey: 'avgLevel',
     header: 'Avg Level',
     cell: ({ row }) => row.original.avgLevel ?? null,
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: { heat: 'median', align: 'right', width: 105 },
   }
@@ -349,6 +361,7 @@ export function percentColumn<T extends RowData>(
         </ValueWithRankTooltip>
       )
     },
+    filterFn: 'inNumberRange',
     sortDescFirst: true,
     meta: {
       heat: opts.heat,

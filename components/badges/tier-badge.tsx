@@ -1,4 +1,4 @@
-import type { RankingTier } from '@/lib/warera/api'
+import type { RankingTier } from '@/lib/warera/tiers'
 
 import { BADGE } from '@/components/badges/tone'
 import { EmptyDash } from '@/components/empty-dash'

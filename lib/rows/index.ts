@@ -1,5 +1,6 @@
 import type { CombatMode } from '@/lib/skills/classify'
-import type { CaseRarityCounts, MU, RankingTier } from '@/lib/warera/api'
+import type { CaseRarityCounts, MU } from '@/lib/warera/api'
+import type { RankingTier } from '@/lib/warera/tiers'
 
 /**
  * Where a row's points come from, each source ranked on its own.

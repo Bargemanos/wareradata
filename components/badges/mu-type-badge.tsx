@@ -1,18 +1,7 @@
 import type { MuType } from '@/lib/rows'
 
-import { mdiFlag, mdiShield, mdiSkullCrossbones } from '@mdi/js'
-
-import { BADGE } from '@/components/badges/tone'
+import { MU_TYPE_META } from '@/components/badges/mu-type-meta'
 import { Badge } from '@/components/ui/badge'
-
-/**
- * Labels, icons and tints follow the game's own type badges.
- */
-const MU_TYPE_META: Record<MuType, { label: string, className: string, icon: string }> = {
-  stateArmy: { label: 'State Army', className: BADGE.blue, icon: mdiFlag },
-  privateMercenary: { label: 'Private Mercenary', className: BADGE.gold, icon: mdiSkullCrossbones },
-  paramilitary: { label: 'Paramilitary', className: BADGE.grey, icon: mdiShield },
-}
 
 /**
  * An MU's chosen type, tinted per type.

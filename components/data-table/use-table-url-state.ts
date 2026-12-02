@@ -1,10 +1,11 @@
 'use client'
 
-import type { ColumnSort, SortingState } from '@tanstack/react-table'
+import type { ColumnFiltersState, ColumnSort, OnChangeFn, SortingState, Updater } from '@tanstack/react-table'
 
 import { parseAsInteger, parseAsString, parseAsStringEnum, useQueryState, useQueryStates } from 'nuqs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { parseColumnFilters, serializeColumnFilters } from '@/lib/column-filters'
 import { useStored } from '@/lib/local-storage'
 
 const FILTER_DEBOUNCE_MS = 250
@@ -47,6 +48,17 @@ interface State<V extends string> {
    */
   filterInput: string
   setFilterInput: (value: string) => void
+
+  /**
+   * Debounced column filters, serialized — drives the fetch.
+   */
+  f: string
+
+  /**
+   * Snappy column filters — drive the table state and filter controls.
+   */
+  columnFilters: ColumnFiltersState
+  setColumnFilters: OnChangeFn<ColumnFiltersState>
   sorting: SortingState
   setSorting: (updater: SortingState | ((prev: SortingState) => SortingState)) => void
   pageIndex: number
@@ -70,11 +82,11 @@ interface State<V extends string> {
 }
 
 /**
- * Syncs the table's filter, sort and page with the URL, leaving defaults out
- * so the URL stays clean.
+ * Syncs the table's search, column filters, sort and page with the URL,
+ * leaving defaults out so the URL stays clean.
  *
- * The filter is debounced so history doesn't fill with every keystroke, and
- * updates are shallow so the server doesn't re-render on each change.
+ * Search and filters are debounced, and updates are shallow so the server
+ * doesn't re-render on each change.
  */
 export function useTableUrlState<V extends string>({
   initialSort,
@@ -82,7 +94,17 @@ export function useTableUrlState<V extends string>({
   views = [],
   viewSorts,
 }: Args<V>): State<V> {
-  const [q, setQ] = useQueryState('q', parseAsString.withDefault('').withOptions(urlOpts))
+  const [q, filterInput, setFilterInput] = useDebouncedParam('q')
+  const [f, filtersInput, setFiltersInput] = useDebouncedParam('f')
+  const columnFilters = useMemo(() => parseColumnFilters(filtersInput), [filtersInput])
+  const setColumnFilters = useCallback(
+    (updater: Updater<ColumnFiltersState>) => {
+      const next = typeof updater === 'function' ? updater(columnFilters) : updater
+      setFiltersInput(serializeColumnFilters(next))
+    },
+    [columnFilters, setFiltersInput],
+  )
+
   const [viewParam, setViewParam] = useQueryState('view', parseAsString.withDefault('').withOptions(urlOpts))
   const [storedView, setStoredView] = useStored(VIEW_KEY)
 
@@ -129,29 +151,6 @@ export function useTableUrlState<V extends string>({
     [pageIndex, setPageParam],
   )
 
-  const [filterInput, setFilterInput] = useState(q)
-
-  // The last `q` the user typed, to tell typing from an outside URL change
-  // (back/forward, a link like /users?q=country:nl) that must overwrite the input.
-  const lastTypedQRef = useRef(q)
-  if (q !== lastTypedQRef.current && q !== filterInput) {
-    lastTypedQRef.current = q
-    setFilterInput(q)
-  }
-
-  useEffect(() => {
-    if (filterInput === q) {
-      return
-    }
-
-    const handle = setTimeout(() => {
-      lastTypedQRef.current = filterInput
-      setQ(filterInput || null)
-    }, FILTER_DEBOUNCE_MS)
-
-    return () => clearTimeout(handle)
-  }, [filterInput, q, setQ])
-
   const sorting: SortingState = useMemo(
     () => [{ id: sortParam, desc: dirParam === 'desc' }],
     [sortParam, dirParam],
@@ -170,7 +169,7 @@ export function useTableUrlState<V extends string>({
 
   // Any change to sort, filter or page size snaps back to page 1 — keeps URLs
   // sensible (a page index into a now-different set is rarely useful).
-  const resetKey = `${sortParam}:${dirParam}|${q}|${pageSize}`
+  const resetKey = `${sortParam}:${dirParam}|${q}|${f}|${pageSize}`
   const lastResetKeyRef = useRef(resetKey)
   if (lastResetKeyRef.current !== resetKey) {
     lastResetKeyRef.current = resetKey
@@ -182,6 +181,7 @@ export function useTableUrlState<V extends string>({
   const isAtInitialState
     = pageIndex === 0
       && q === ''
+      && f === ''
       && sortParam === initialSort.id
       && dirParam === sortDir(initialSort)
       && pageSize === defaultPageSize
@@ -190,6 +190,9 @@ export function useTableUrlState<V extends string>({
     q,
     filterInput,
     setFilterInput,
+    f,
+    columnFilters,
+    setColumnFilters,
     sorting,
     setSorting,
     pageIndex,
@@ -209,6 +212,39 @@ export function useTableUrlState<V extends string>({
   }
 }
 
+/**
+ * A URL param edited through an input: the input updates at once, the param
+ * after a pause, so history doesn't fill with every keystroke. Returns
+ * [param, input, setInput].
+ */
+function useDebouncedParam(key: string): [string, string, (value: string) => void] {
+  const [param, setParam] = useQueryState(key, parseAsString.withDefault('').withOptions(urlOpts))
+  const [input, setInput] = useState(param)
+
+  // The last value typed, to tell typing from an outside URL change
+  // (back/forward, a link like /users?q=country:nl) that must overwrite the input.
+  const lastTypedRef = useRef(param)
+  if (param !== lastTypedRef.current && param !== input) {
+    lastTypedRef.current = param
+    setInput(param)
+  }
+
+  useEffect(() => {
+    if (input === param) {
+      return
+    }
+
+    const handle = setTimeout(() => {
+      lastTypedRef.current = input
+      setParam(input || null)
+    }, FILTER_DEBOUNCE_MS)
+
+    return () => clearTimeout(handle)
+  }, [input, param, setParam])
+
+  return [param, input, setInput]
+}
+
 function sortDir(sort: ColumnSort): 'asc' | 'desc' {
   return sort.desc ? 'desc' : 'asc'
 }
@@ -223,6 +259,7 @@ export function useTableTabs<T extends string>(tabs: readonly T[]): [T, (next: s
     {
       tab: parseAsStringEnum([...tabs]).withDefault(tabs[0]),
       q: parseAsString,
+      f: parseAsString,
       sort: parseAsString,
       dir: parseAsString,
       page: parseAsString,
@@ -232,7 +269,7 @@ export function useTableTabs<T extends string>(tabs: readonly T[]): [T, (next: s
   )
 
   const select = useCallback((next: string) => {
-    void setState({ tab: next as T, q: null, sort: null, dir: null, page: null, view: null })
+    void setState({ tab: next as T, q: null, f: null, sort: null, dir: null, page: null, view: null })
   }, [setState])
 
   return [tab as T, select]

@@ -21,14 +21,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { parseColumnFilters, serializeColumnFilters } from '@/lib/column-filters'
 import { cn } from '@/lib/utils'
 
+import { AddFilterMenu, FilterChips } from './column-filters'
 import { ColumnViewTabs } from './column-view-tabs'
 import { columnId, columnViewCount, columnViews, columnViewSorts, viewVisibility } from './column-views'
 import { ColumnsMenu } from './columns-menu'
 import { DataTableHeaderCell } from './data-table-header-cell'
 import { DataTableRow } from './data-table-row'
-import { dataTableFeatures } from './features'
+import { dataTableFeatures, filterKind } from './features'
 import { fetchPaginated } from './fetch-paginated'
 import { Pagination } from './pagination'
 import { TableFrame } from './table-frame'
@@ -141,6 +143,9 @@ function DataTableInner<TData extends RowData>({
     q,
     filterInput,
     setFilterInput,
+    f,
+    columnFilters,
+    setColumnFilters,
     sorting,
     setSorting,
     pageIndex,
@@ -180,6 +185,10 @@ function DataTableInner<TData extends RowData>({
     }
   }
 
+  // Filters on columns this table lacks (a hand-edited or shared URL) would hide every row unseen.
+  const filterIds = columns.filter(c => filterKind(c)).map(columnId)
+  const knownFilters = serializeColumnFilters(parseColumnFilters(f).filter(cf => filterIds.includes(cf.id)))
+
   // Skip the very first fetch when state matches initialData (no URL params).
   // After any state change, fetch from the server.
   const firstRenderRef = useRef(true)
@@ -200,6 +209,7 @@ function DataTableInner<TData extends RowData>({
       dir: first?.desc ? 'desc' : 'asc',
       filter: q,
       baseFilter,
+      columnFilters: knownFilters,
     }
 
     // Responses can arrive out of order; a stale one must not overwrite a newer result.
@@ -221,7 +231,7 @@ function DataTableInner<TData extends RowData>({
     return () => {
       superseded = true
     }
-  }, [pageIndex, pageSize, sorting, q, endpoint, baseFilter, isAtInitialState, retryCount])
+  }, [pageIndex, pageSize, sorting, q, knownFilters, endpoint, baseFilter, isAtInitialState, retryCount])
 
   const pageCount = Math.max(1, Math.ceil(data.total / pageSize))
 
@@ -229,14 +239,16 @@ function DataTableInner<TData extends RowData>({
     features: dataTableFeatures,
     data: data.rows,
     columns,
-    state: { sorting, columnVisibility: shownColumns },
+    state: { sorting, columnVisibility: shownColumns, columnFilters },
     onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: updater => setColumnVisibility(
       updater,
       // Omitted ids count as known so this page keeps their stored choices.
       [...table.getAllLeafColumns().filter(c => c.getCanHide()).map(c => c.id), ...(omitColumns ?? [])],
     ),
     manualSorting: true,
+    manualFiltering: true,
     meta: { ranges: data.ranges },
   })
 
@@ -277,8 +289,11 @@ function DataTableInner<TData extends RowData>({
           className="w-full max-w-xl"
         />
         {searchHint}
+        <AddFilterMenu table={table} />
         {view === 'all' && <ColumnsMenu table={table} />}
       </div>
+
+      <FilterChips table={table} />
 
       {loadFailed && (
         <div

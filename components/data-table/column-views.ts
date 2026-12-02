@@ -16,6 +16,13 @@ export function columnId<TData extends RowData>(c: ColumnDef<TData>): string {
 }
 
 /**
+ * A column's header text, for menus and chips; its id when the header renders markup.
+ */
+export function columnLabel<TData extends RowData>(c: ColumnDef<TData>): string {
+  return typeof c.header === 'string' ? c.header : columnId(c)
+}
+
+/**
  * The identity column (MU / Country / User / …), pinned first on every view.
  */
 function identityId<TData extends RowData>(columns: ColumnDef<TData>[]): string | undefined {
