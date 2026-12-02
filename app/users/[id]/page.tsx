@@ -37,9 +37,9 @@ const getUser = cache(async (id: string) => {
     return null
   }
 
-  const muMates = user.muId ? users.filter(u => u.muId === user.muId && u.id !== user.id) : []
+  const muMembers = user.muId ? users.filter(u => u.muId === user.muId && u.id !== user.id) : []
 
-  return { user, total: users.length, muMates, gearLookup }
+  return { user, total: users.length, muMembers, gearLookup }
 })
 
 /**
@@ -93,7 +93,7 @@ export default async function UserDetailPage({ params }: PageProps) {
     notFound()
   }
 
-  const { user, total, muMates, gearLookup } = result
+  const { user, total, muMembers, gearLookup } = result
 
   const cases = await resolveCasesByType(user)
 
@@ -118,7 +118,7 @@ export default async function UserDetailPage({ params }: PageProps) {
         total={total}
         unit="players"
         groups={rankGroups(user)}
-        members={{ rows: muMates, noun: 'MU mate', players: total }}
+        members={{ rows: muMembers, noun: 'other MU member', players: total }}
       />
 
       <Suspense

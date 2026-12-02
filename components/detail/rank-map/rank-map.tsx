@@ -83,7 +83,7 @@ interface Members {
   rows: UserRow[]
 
   /**
-   * One of them, singular ("member", "citizen", "MU mate").
+   * One of them, singular ("member", "citizen", "other MU member").
    */
   noun: string
 
@@ -106,7 +106,7 @@ const MARKS: Record<RankMapView, typeof RANK_MARKS> = { peers: VALUE_MARKS, memb
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /**
- * "25 members", "1 MU mate".
+ * "25 members", "1 other MU member".
  */
 function memberLabel({ rows, noun }: { rows: unknown[], noun: string }) {
   return `${formatNumber(rows.length)} ${noun}${rows.length === 1 ? '' : 's'}`
