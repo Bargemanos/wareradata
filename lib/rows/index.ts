@@ -134,6 +134,7 @@ export interface UserRow extends PointSources {
    */
   milestoneTiers: number | null
   milestoneTiersRank: number | null
+  skillsResetAt: string | null
   skinsOwned: number | null
   skinsOwnedRank: number | null
   terrain: number | null

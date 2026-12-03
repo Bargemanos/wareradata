@@ -235,6 +235,7 @@ function buildUserRow(u: User, ctx: UserRowContext) {
     totalXp: u.leveling?.totalXp ?? null,
     milestoneTiers: r?.userMilestoneTiers?.value ?? null,
     milestoneTiersRank: r?.userMilestoneTiers?.rank ?? null,
+    skillsResetAt: dates?.lastSkillsResetAt ?? null,
     skinsOwned: r?.userSkinsOwned?.value ?? null,
     skinsOwnedRank: r?.userSkinsOwned?.rank ?? null,
     terrain: r?.userTerrain?.value ?? null,

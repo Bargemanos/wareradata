@@ -1,16 +1,7 @@
 'use client'
 
-import type { Fighter, FightRules, PillPlan, Scenario } from '@/lib/combat/potential'
-
-import type { UserRow } from '@/lib/rows'
-import {
-  parseAsArrayOf,
-  parseAsBoolean,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-  useQueryStates,
-} from 'nuqs'
+import type { MemberUser, PotentialMember } from '@/lib/combat/mu-members'
+import type { FightRules } from '@/lib/combat/potential'
 
 import { Suspense } from 'react'
 import {
@@ -35,39 +26,23 @@ import { TableFrame } from '@/components/data-table/table-frame'
 import { BarRow } from '@/components/detail/bar-row'
 import { SidebarSection } from '@/components/detail/detail-sidebar'
 import { SectionHeading } from '@/components/detail/section-heading'
-import { humanizeCode } from '@/components/factories/format'
 import { InfoPopover } from '@/components/info-popover'
+import { ScenarioControls } from '@/components/mu/scenario-controls'
+import { useScenario } from '@/components/mu/use-scenario'
 import { Panel } from '@/components/panel'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
+  FORECAST_HOURS,
   HELP_EVERY_HOURS,
-  memberPotential,
-  PILL_PLANS,
-  startingBars,
+  HORIZONS,
+  muPotential,
   STEP_MINUTES,
   totalAfter,
 } from '@/lib/combat/potential'
 import { formatCompactFixed, formatDuration, formatRelativeTime, HOUR_MS, percentOf } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-type MemberUser = Pick<
-  UserRow,
-  'id' | 'username' | 'avatarUrl' | 'colorScheme' | 'countryCode' | 'buffStatus' | 'buffEndsAt' | 'lastConnectionAt'
->
-
-interface PotentialMember {
-  user: MemberUser
-  fighter: Fighter
-
-  /**
-   * False when the game counts them as inactive: shown, never counted.
-   */
-  active: boolean
-}
 
 interface Props {
   members: PotentialMember[]
@@ -79,66 +54,10 @@ interface Props {
   start: number
 }
 
-const HORIZONS = [1, 2, 4, 8, 12, 24]
-const HOURS = HORIZONS.at(-1)!
-
-/**
- * The game caps battle bonus at 105%, 135% in revolts.
- */
-const MAX_BONUS = 135
-
-/**
- * A typical battle's bonus, so a bare link starts from realistic numbers.
- */
-const DEFAULT_BONUS = 50
-
-const PILL_LABEL: Record<PillPlan, string> = { 'max': 'Pill when ready', 'as-is': 'No new pills', 'none': 'No pills' }
-
-/**
- * The food that heals most, what serious fighters eat.
- */
-function bestFood(rules: FightRules): string {
-  return Object.keys(rules.foods).toSorted((left, right) => rules.foods[right] - rules.foods[left])[0] ?? ''
-}
-
-/**
- * The scenario lives in the URL so a link shares it; unknown food or ammo
- * codes fall back to the defaults.
- */
-function useScenario(rules: FightRules) {
-  const [query, setScenario] = useQueryStates({
-    bonus: parseAsInteger.withDefault(DEFAULT_BONUS),
-    food: parseAsString.withDefault(''),
-    ammo: parseAsString.withDefault('equipped'),
-    pill: parseAsStringLiteral(PILL_PLANS).withDefault('max'),
-    full: parseAsBoolean.withDefault(false),
-
-    // Members left out by hand, say because they're away.
-    out: parseAsArrayOf(parseAsString).withDefault([]),
-  })
-
-  const scenario = {
-    ...query,
-    food: query.food in rules.foods ? query.food : bestFood(rules),
-    ammo: query.ammo in rules.ammo ? query.ammo : 'equipped',
-  } satisfies Scenario
-
-  return [scenario, setScenario] as const
-}
-
 function usePotential({ members, rules, start }: Props) {
   const [scenario, setScenario] = useScenario(rules)
-  const rows = members.map(member => ({
-    ...member,
-    bars: startingBars(member.fighter, scenario, start),
-    running: memberPotential(member.fighter, scenario, rules, start, HOURS),
-    counted: member.active && !scenario.out.includes(member.user.id),
-  }))
 
-  const counted = rows.filter(row => row.counted)
-  const total = rows[0]?.running.map((_, step) => counted.reduce((sum, row) => sum + row.running[step], 0)) ?? []
-
-  return { scenario, setScenario, rows, countedMembers: counted.length, total }
+  return { scenario, setScenario, ...muPotential(members, scenario, rules, start, FORECAST_HOURS, scenario.out) }
 }
 
 /**
@@ -282,76 +201,12 @@ function InactiveCheckbox({ user }: { user: MemberUser }) {
   )
 }
 
-function DamageCells({ running }: { running: number[] }) {
+export function DamageCells({ running }: { running: number[] }) {
   return [0, ...HORIZONS].map(hours => (
     <TableCell key={hours} className="text-right tabular-nums">
       <CompactNumber value={totalAfter(running, hours)} />
     </TableCell>
   ))
-}
-
-function ScenarioControls({ rules }: { rules: FightRules }) {
-  const [scenario, setScenario] = useScenario(rules)
-  const foods = Object.fromEntries(Object.entries(rules.foods).map(([code, share]) => (
-    [code, `${humanizeCode(code)} (${Math.round(share * 100)}%)`]
-  )))
-
-  const ammo = {
-    equipped: 'As equipped',
-    ...Object.fromEntries(Object.entries(rules.ammo).map(([code, bonus]) => (
-      [code, `${humanizeCode(code)} (+${bonus}%)`]
-    ))),
-  }
-
-  return (
-    <Panel padding="sm" className="flex flex-wrap items-end gap-x-4 gap-y-2">
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="text-muted-foreground">Battle bonus %</span>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={MAX_BONUS}
-          value={scenario.bonus || ''}
-          placeholder="0"
-          onChange={event => setScenario({ bonus: Math.min(MAX_BONUS, Math.max(0, Number(event.target.value))) })}
-          className="w-24 tabular-nums"
-        />
-      </label>
-      <Choice label="Food" value={scenario.food} options={foods} onChange={food => setScenario({ food })} />
-      <Choice label="Ammo" value={scenario.ammo} options={ammo} onChange={ammo => setScenario({ ammo })} />
-      <Choice label="Pills" value={scenario.pill} options={PILL_LABEL} onChange={pill => setScenario({ pill })} />
-      <Choice
-        label="Health & hunger"
-        value={scenario.full ? 'full' : 'current'}
-        options={{ current: 'Current', full: 'All full' }}
-        onChange={bars => setScenario({ full: bars === 'full' })}
-      />
-    </Panel>
-  )
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: {
-  label: string
-  value: T
-  options: Record<T, string>
-  onChange: (value: T) => void
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-xs">
-      <span className="text-muted-foreground">{label}</span>
-      <Select value={value} onValueChange={picked => picked && onChange(picked)}>
-        <SelectTrigger className="min-w-32">
-          <SelectValue>{(picked: T) => options[picked]}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {(Object.keys(options) as T[]).map(option => (
-            <SelectItem key={option} value={option}>{options[option]}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
-  )
 }
 
 function clock(ms: number): string {
@@ -380,7 +235,7 @@ function PotentialChart({ running, start }: { running: number[], start: number }
           {...CHART_AXIS}
           dataKey="hours"
           type="number"
-          domain={[0, HOURS]}
+          domain={[0, FORECAST_HOURS]}
           ticks={CURVE_MARKS}
           tickFormatter={(hours: number) => (hours ? `${hours}h` : 'Now')}
         />

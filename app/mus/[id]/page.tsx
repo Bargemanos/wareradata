@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 import type { RankMapGroup } from '@/components/detail/rank-map/rank-map'
-import type { MURow, UserRow } from '@/lib/rows'
+import type { MURow } from '@/lib/rows'
 
 import { TrendingUp } from 'lucide-react'
 import { notFound } from 'next/navigation'
@@ -22,8 +22,8 @@ import { RefreshButton } from '@/components/detail/refresh-button'
 import { DamagePotential, DamagePotentialSection } from '@/components/mu/damage-potential'
 import { MUSidebar } from '@/components/mu/mu-sidebar'
 import { getSnapshot } from '@/lib/cache/memory'
+import { loadPotentialMembers } from '@/lib/combat/mu-members'
 import { detailHref, idFromParam } from '@/lib/detail-href'
-import { DAY_MS, isOlderThan } from '@/lib/format'
 import { pageMetadata } from '@/lib/metadata'
 import { groupMembers } from '@/lib/rows'
 
@@ -74,7 +74,7 @@ export default async function MUDetailPage({ params }: PageProps) {
   }
 
   const { mu, mus, members } = result
-  const potential = { ...await damagePotential(members.rows), start: Date.now() }
+  const potential = { ...await loadPotentialMembers(members.rows), start: Date.now() }
 
   return (
     <DetailLayout
@@ -106,26 +106,6 @@ export default async function MUDetailPage({ params }: PageProps) {
       />
     </DetailLayout>
   )
-}
-
-/**
- * The members with their fight stats, for the damage potential. Members the
- * game counts as inactive come along flagged, and are left out of the totals:
- * their full bars would inflate them.
- */
-async function damagePotential(rows: UserRow[]) {
-  const { fighters, fightRules, gameConfig } = await getSnapshot()
-  const inactiveDays = gameConfig.user?.isInactiveAfterDays ?? 3
-  const members = rows.flatMap((member) => {
-    const fighter = fighters.get(member.id)
-    const { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt, lastConnectionAt } = member
-    const user = { id, username, avatarUrl, colorScheme, countryCode, buffStatus, buffEndsAt, lastConnectionAt }
-    const active = !isOlderThan(lastConnectionAt, inactiveDays * DAY_MS)
-
-    return fighter ? [{ fighter, user, active }] : []
-  })
-
-  return { members, rules: fightRules, inactiveDays }
 }
 
 /**

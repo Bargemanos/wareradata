@@ -175,6 +175,18 @@ export function formatDuration(ms: number): string {
 }
 
 /**
+ * A span of time as "3d 23h 19m"; leading units that are zero are left out.
+ */
+export function formatDaysDuration(ms: number): string {
+  const totalMinutes = Math.max(0, Math.round(ms / MINUTE_MS))
+  const days = Math.floor(totalMinutes / (24 * 60))
+  const hours = Math.floor(totalMinutes / 60) % 24
+  const minutes = totalMinutes % 60
+
+  return [days && `${days}d`, (days || hours) && `${hours}h`, `${minutes}m`].filter(Boolean).join(' ')
+}
+
+/**
  * A 0-1 fraction as "38%".
  */
 export function formatPercent(fraction: number): string {

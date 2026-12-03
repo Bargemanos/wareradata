@@ -75,11 +75,14 @@ a few minutes. To seed the snapshot without starting the server, run
 
 ### Environment
 
-| Variable         | Default   | Purpose                                                  |
-| ---------------- | --------- | -------------------------------------------------------- |
-| `WARERA_API_KEY` | (none)    | API key. Raises the rate limit; needed for factory data. |
-| `DATA_DIR`       | `./.data` | Where snapshots and the battle archive are stored.       |
-| `LOG_LEVEL`      | `info`    | pino log level.                                          |
+| Variable              | Default   | Purpose                                                                                     |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `WARERA_API_KEY`      | (none)    | API key. Raises the rate limit; needed for factory data.                                    |
+| `DATA_DIR`            | `./.data` | Where snapshots and the battle archive are stored.                                          |
+| `MU_COMPARE_COLUMNS`  | (none)    | Extra member columns on `/mus/compare`: `build`, `skillReset`. Owner-only, comma-separated. |
+| `MU_PREDICTION_BONUS` | 50        | Battle bonus (0-135) the damage forecasts start from.                                       |
+| `MU_PREDICTION_PILL`  | `max`     | Pill plan the forecasts start from: `max`, `as-is` or `none`.                               |
+| `LOG_LEVEL`           | `info`    | pino log level.                                                                             |
 
 ### Scripts
 

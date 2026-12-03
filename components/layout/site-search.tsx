@@ -1,7 +1,6 @@
 'use client'
 
 import type { KeyboardEvent } from 'react'
-import type { SearchHit } from '@/lib/search'
 
 import { Dialog } from '@base-ui/react/dialog'
 import { Search } from 'lucide-react'
@@ -11,6 +10,7 @@ import { useEffect, useState } from 'react'
 
 import { Avatar } from '@/components/avatar'
 import { Flag } from '@/components/flag'
+import { useSearchHits } from '@/components/layout/use-search-hits'
 import { cn } from '@/lib/utils'
 
 const LABELS = { country: 'Countries', mu: 'MUs', user: 'Users' }
@@ -71,31 +71,8 @@ export function SiteSearch() {
 function SearchPanel({ onNavigate }: { onNavigate: () => void }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [active, setActive] = useState(0)
-  const trimmed = query.trim()
-  const searchable = trimmed.length >= 2
-
-  useEffect(() => {
-    if (!searchable) {
-      return
-    }
-
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        setHits(await res.json())
-        setActive(0)
-      } catch {
-      }
-    }, 120)
-
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [searchable, trimmed])
+  const { hits, searchable } = useSearchHits(query, () => setActive(0))
 
   const shown = searchable ? (hits ?? []) : []
 

@@ -4,6 +4,12 @@ import { HOUR_MS, parseIso } from '@/lib/format'
 import { deriveGearLookup } from '@/lib/gear/score'
 
 /**
+ * `max` has everyone pill whenever they can, `as-is` keeps today's pills.
+ */
+export const PILL_PLANS = ['max', 'as-is', 'none'] as const
+export type PillPlan = typeof PILL_PLANS[number]
+
+/**
  * The fight rules a forecast needs, read from the live game config. Small
  * enough to ship to the browser.
  */
@@ -25,6 +31,32 @@ export interface FightRules {
    * Attack bonus percent of each ammo, by item code.
    */
   ammo: Record<string, number>
+
+  /**
+   * Where a forecast starts before the viewer changes anything; the owner sets
+   * them in the environment.
+   */
+  defaults: { bonus: number, pill: PillPlan }
+}
+
+export const MAX_BONUS = 135
+
+type Env = Record<string, string | undefined>
+
+/**
+ * `MU_PREDICTION_BONUS` and `MU_PREDICTION_PILL` set the forecast's starting
+ * battle bonus and pill plan. 50 is a typical battle's bonus.
+ */
+export function predictionDefaults(
+  env: Env = process.env,
+): FightRules['defaults'] {
+  const bonus = Number.parseInt(env.MU_PREDICTION_BONUS ?? '', 10)
+  const pill = PILL_PLANS.find(plan => plan === env.MU_PREDICTION_PILL)
+
+  return {
+    bonus: Number.isNaN(bonus) ? 50 : Math.min(MAX_BONUS, Math.max(0, bonus)),
+    pill: pill ?? 'max',
+  }
 }
 
 /**
@@ -43,7 +75,7 @@ interface ConfigItem {
   }
 }
 
-export function deriveFightRules(config: GameConfig): FightRules {
+export function deriveFightRules(config: GameConfig, env: Env = process.env): FightRules {
   const items = Object.entries((config.items ?? {}) as unknown as Record<string, ConfigItem>)
   const pill = items.find(([, item]) => item.flatStats?.buffDurationHours)?.[1].flatStats
 
@@ -60,6 +92,7 @@ export function deriveFightRules(config: GameConfig): FightRules {
       return healPercent ? [[code, healPercent / 100]] : []
     })),
     ammo: deriveGearLookup(config).ammoBonusByCode,
+    defaults: predictionDefaults(env),
   }
 }
 
@@ -126,12 +159,6 @@ export function fighterFromUser(user: User, fallbackReadAt: number): Fighter | n
     readAt: parseIso(user.lastRefreshedAt) ?? fallbackReadAt,
   }
 }
-
-/**
- * `max` has everyone pill whenever they can, `as-is` keeps today's pills.
- */
-export const PILL_PLANS = ['max', 'as-is', 'none'] as const
-export type PillPlan = typeof PILL_PLANS[number]
 
 export interface Scenario {
   /**
@@ -202,6 +229,12 @@ function pillFactor(fighter: Fighter, scenario: Scenario, rules: FightRules, sta
 export const STEP_MINUTES = 15
 
 /**
+ * The hours ahead that forecast tables show, and how far the forecast runs.
+ */
+export const HORIZONS = [1, 2, 4, 8, 12, 24]
+export const FORECAST_HOURS = HORIZONS.at(-1)!
+
+/**
  * The health and hunger a member starts the forecast with: their last-read
  * bars plus the regen since, or full bars when planning ahead.
  */
@@ -257,4 +290,30 @@ export function memberPotential(
  */
 export function totalAfter(running: number[], hours: number): number {
   return running[Math.min(running.length - 1, Math.round((hours * 60) / STEP_MINUTES))] ?? 0
+}
+
+/**
+ * An MU's members through a scenario: each one's starting bars and running
+ * total, and the running total of those that count. Inactive members (their
+ * full bars would inflate it) and those in `out` are shown but never counted.
+ */
+export function muPotential<Member extends { fighter: Fighter, user: { id: string }, active: boolean }>(
+  members: Member[],
+  scenario: Scenario,
+  rules: FightRules,
+  start: number,
+  hours: number,
+  out: string[] = [],
+) {
+  const rows = members.map(member => ({
+    ...member,
+    bars: startingBars(member.fighter, scenario, start),
+    running: memberPotential(member.fighter, scenario, rules, start, hours),
+    counted: member.active && !out.includes(member.user.id),
+  }))
+
+  const counted = rows.filter(row => row.counted)
+  const total = rows[0]?.running.map((_, step) => counted.reduce((sum, row) => sum + row.running[step], 0)) ?? []
+
+  return { rows, countedMembers: counted.length, total }
 }

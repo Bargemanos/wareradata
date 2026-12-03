@@ -6,7 +6,14 @@ import { describe, expect } from 'vitest'
 
 import { HOUR_MS } from '@/lib/format'
 
-import { deriveFightRules, memberPotential, startingBars, totalAfter } from './potential'
+import {
+  deriveFightRules,
+  memberPotential,
+  muPotential,
+  predictionDefaults,
+  startingBars,
+  totalAfter,
+} from './potential'
 
 const START = Date.UTC(2026, 11, 2, 20)
 
@@ -28,7 +35,7 @@ const CONFIG = {
   },
 } as unknown as GameConfig
 
-const RULES = deriveFightRules(CONFIG)
+const RULES = deriveFightRules(CONFIG, {})
 
 /**
  * realxation's worked example: level 38 in purple gear, eating fish, on a pill
@@ -77,7 +84,24 @@ describe('deriveFightRules', () => {
       pill: { attack: 0.6, buffHours: 8, debuffHours: 15.5 },
       foods: { bread: 0.1, steak: 0.15, cookedFish: 0.2 },
       ammo: { lightAmmo: 10, ammo: 20, heavyAmmo: 40 },
+      defaults: { bonus: 50, pill: 'max' },
     })
+  })
+})
+
+describe('predictionDefaults', () => {
+  it('reads the owner\'s bonus and pill plan', () => {
+    const env = { MU_PREDICTION_BONUS: '70', MU_PREDICTION_PILL: 'as-is' }
+
+    expect(predictionDefaults(env)).toEqual({ bonus: 70, pill: 'as-is' })
+  })
+
+  it('keeps the bonus in range and ignores nonsense', () => {
+    expect(predictionDefaults({ MU_PREDICTION_BONUS: '999' }).bonus).toBe(135)
+    expect(predictionDefaults({ MU_PREDICTION_BONUS: '-5' }).bonus).toBe(0)
+    const nonsense = { MU_PREDICTION_BONUS: 'lots', MU_PREDICTION_PILL: 'all' }
+
+    expect(predictionDefaults(nonsense)).toEqual({ bonus: 50, pill: 'max' })
   })
 })
 
@@ -194,4 +218,40 @@ describe('memberPotential for any fighter', () => {
       expect(noNewPills).toBeLessThanOrEqual(day(pastBuff, { ...scenario, pill: 'none' }))
     },
   )
+})
+
+describe('muPotential', () => {
+  const members = ['a', 'b', 'c'].map((id, index) => ({
+    user: { id },
+    fighter: { ...REALXATION, attack: REALXATION.attack * (index + 1) },
+    active: true,
+  }))
+
+  const ofMu = (list: typeof members, out?: string[]) => muPotential(list, SCENARIO, RULES, START, 24, out)
+
+  it('adds up the running totals of the members that count', () => {
+    const { rows, countedMembers, total } = ofMu(members)
+
+    expect(countedMembers).toBe(3)
+    expect(rows.map(row => row.running)).toEqual(members.map(member => run(member.fighter)))
+    expect(totalAfter(total, 24)).toBeCloseTo(members.reduce((sum, member) => sum + day(member.fighter, {}), 0))
+  })
+
+  it('shows inactive and left-out members without counting them', () => {
+    const list = members.map(member => ({ ...member, active: member.user.id !== 'a' }))
+    const { rows, countedMembers, total } = ofMu(list, ['b'])
+
+    expect(rows).toHaveLength(3)
+    expect(rows.map(row => row.counted)).toEqual([false, false, true])
+    expect(countedMembers).toBe(1)
+    expect(total).toEqual(run(members[2].fighter))
+  })
+
+  it('keeps the curve\'s length when nobody counts, and is empty without members', () => {
+    const none = ofMu(members, ['a', 'b', 'c'])
+
+    expect(none.total).toHaveLength(run(REALXATION).length)
+    expect(none.total.every(value => value === 0)).toBe(true)
+    expect(ofMu([]).total).toEqual([])
+  })
 })
